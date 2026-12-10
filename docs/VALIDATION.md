@@ -90,3 +90,13 @@ Absent PID 43460 (20261210-072156-044) and Passive PID 10296 (20261210-072223-21
 ## TR-0004d validation
 
 Run startup once to check the metrics file, then play-smoke-fast with Passive in an isolated offline profile and verify process exit, runner completion and PID-correlated capture. Check process-metrics.csv has matching PID, strictly increasing elapsed times, nondecreasing CPU totals, positive memory values and supervisor processSampleCount equal to row count, no processSampleErrors. Align UTC to runner events for gameplay analysis. Repeat the same short scenario with Absent to verify measurements without BSProfiler. Sampling covers the observed live process only, not exact CPU at exit; it is not an independent frame-timing measurement. PowerShell parsing and execution remain unverified in the development environment.
+
+### TR-0004d runtime evidence
+
+Absent PID 22988 and Passive PID 20928 completed the same Twinkle Twinkle / Standard / Easy scenario, exit 0, 129 process samples each, no errors. GameCore 92.028 and 92.010 s. Passive writer 15217 accepted/written/flushed, zero rejected/unconfirmed/abandoned. Inventory differs only by BSProfiler.dll. Both results verified Cleared, invalidated, SiraUtil score submission false. CPU and memory differ substantially; single runs are not a performance comparison. Decimal comma in process-metrics.csv discovered and normalized in TR-0004e.
+
+## TR-0004e validation
+
+Download the standalone PresentMon 2.x console binary; confirm its CLI supports the documented --process_id, --qpc_time, --session_name, --timed and termination flags. Use `./test.ps1 -Scenario startup -Mode Absent -GameArguments '--no-yeet fpfc' -PresentMonExe <absolute-console-exe-path>` with ETW permissions. Expect supervisor completed, presentMonVerified true, exit 0, positive row count, raw PID-matched CSV and collector logs, invariant process-metrics.csv. Inspect QPC timeline and swap chains before longer comparisons; startup smoke does not prove full gameplay coverage. PowerShell and PresentMon execution remain unverified in development environment.
+
+First Windows startup smoke: game completed, PID-matched CSV present, collector required named-session cleanup; old supervisor rejected that path without recording its exit codes. Repeat with `-StartupWaitSeconds 5` and inspect `presentMonStopMethod`, `presentMonStopExitCode`, `presentMonExitCode`, `presentMonKilled`, and the stop logs if present. Both natural and clean named-session exit are supported; a killed collector must fail. Do not accept a partial capture as benchmark evidence.

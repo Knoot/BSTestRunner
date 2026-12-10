@@ -7,6 +7,8 @@ param(
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
     [ValidateRange(1,86400)][int]$TimeoutSeconds = 900,
     [ValidateRange(1,300)][int]$ExitTimeoutSeconds = 30,
+    [string]$PresentMonExe = '',
+    [ValidateRange(0,60)][int]$StartupWaitSeconds = 0,
     [switch]$OfflineTestProfile,
     [switch]$StopOnFailure
 )
@@ -70,6 +72,16 @@ $cleanupErrors = New-Object 'System.Collections.Generic.List[string]'
 $processSamples = New-Object 'System.Collections.Generic.List[object]'
 $processSampleErrors = New-Object 'System.Collections.Generic.List[string]'
 $lastSampleAt = -1000.0
+$invariant = [Globalization.CultureInfo]::InvariantCulture
+$presentMonPath = $null
+$presentMon = $null
+$presentMonSession = $null
+$presentMonExitCode = $null
+$presentMonRows = 0
+$presentMonVerified = $false
+$presentMonStopMethod = $null
+$presentMonStopExitCode = $null
+$presentMonKilled = $false
 function Write-JsonFile($Path, $Value) {
     $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Path -Encoding UTF8
 }
@@ -100,10 +112,16 @@ try {
     $id = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N')
     $out = Join-Path $PSScriptRoot ("TestResults\$id")
     New-Item -ItemType Directory -Path $out | Out-Null
+    if ($PresentMonExe) {
+        $presentMonPath = (Resolve-Path -LiteralPath $PresentMonExe).Path
+        if (!(Test-Path -LiteralPath $presentMonPath -PathType Leaf)) { throw 'PresentMon console executable missing.' }
+        if (![Diagnostics.Stopwatch]::IsHighResolution) { throw 'High-resolution performance counter unavailable.' }
+        $presentMonSession = 'BSTestRunner-' + $id
+    }
     $source = Join-Path $PSScriptRoot ("examples\$Scenario.json")
     $config = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json
     if ($config.quitOnComplete -ne $true) { throw 'Supervisor requires quitOnComplete=true.' }
-    if ($Scenario -eq 'startup') { $config.startupWaitSeconds = 0 }
+    if ($Scenario -eq 'startup') { $config.startupWaitSeconds = $StartupWaitSeconds }
     $saved = Join-Path $out 'request.json'
     Write-JsonFile $saved $config
     $requestHash = (Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash
@@ -200,9 +218,28 @@ try {
     $started = $true
     $clock.Start()
     Write-Host "Launched PID $($process.Id); artifacts: $out"
+    if ($presentMonPath) {
+        $presentCsv = Join-Path $out 'presentmon.csv'
+        # PID filter avoids collecting frames from unrelated applications.
+        $pmArgs = "--process_id $($process.Id) --output_file `"$presentCsv`" --session_name $presentMonSession --qpc_time --no_console_stats --terminate_on_proc_exit --timed $TimeoutSeconds --terminate_after_timed"
+        $qpcBefore = [Diagnostics.Stopwatch]::GetTimestamp()
+        $anchorUtc = [DateTime]::UtcNow.ToString('o')
+        $qpcAfter = [Diagnostics.Stopwatch]::GetTimestamp()
+        Write-JsonFile (Join-Path $out 'presentmon-launch.json') ([ordered]@{
+            executable = $presentMonPath; sha256 = (Get-FileHash -LiteralPath $presentMonPath -Algorithm SHA256).Hash
+            fileVersion = (Get-Item -LiteralPath $presentMonPath).VersionInfo.FileVersion
+            arguments = $pmArgs; session = $presentMonSession; targetPid = $process.Id
+            anchorUtc = $anchorUtc; qpcBefore = $qpcBefore; qpcAfter = $qpcAfter; qpcFrequency = [Diagnostics.Stopwatch]::Frequency
+        })
+        $presentMon = Start-Process -FilePath $presentMonPath -ArgumentList $pmArgs -WorkingDirectory (Split-Path -Parent $presentMonPath) -RedirectStandardOutput (Join-Path $out 'presentmon.stdout.txt') -RedirectStandardError (Join-Path $out 'presentmon.stderr.txt') -PassThru -NoNewWindow
+        if ($null -eq $presentMon) { throw 'PresentMon did not start.' }
+    }
     $completionAt = $null
     $previousStatus = ''
     while (!$process.HasExited) {
+        if ($null -ne $presentMon -and $presentMon.HasExited -and !$process.HasExited) {
+            $result = 'presentmon-failed'; throw "PresentMon exited before game (code $($presentMon.ExitCode))."
+        }
         $sampleAt = $clock.Elapsed.TotalMilliseconds
         if (($sampleAt - $lastSampleAt) -ge 1000) {
             $lastSampleAt = $sampleAt
@@ -258,6 +295,53 @@ try {
         try { $process.Kill(); if (!$process.WaitForExit(10000)) { throw 'Process did not stop.' } } catch { $cleanupErrors.Add($_.Exception.Message) }
     }
     $clock.Stop()
+    if ($null -ne $presentMon) {
+        try {
+            # Give the target-exit notification a chance, then stop only our own named ETW session.
+            if ($started -and $process.HasExited) { [void]$presentMon.WaitForExit(5000) }
+            if ($presentMon.HasExited) {
+                $presentMonStopMethod = 'collector-exit'
+            } else {
+                $presentMonStopMethod = 'named-session-stop'
+                $stopper = Start-Process -FilePath $presentMonPath -ArgumentList "--session_name $presentMonSession --terminate_existing_session" -WorkingDirectory (Split-Path -Parent $presentMonPath) -RedirectStandardOutput (Join-Path $out 'presentmon-stop.stdout.txt') -RedirectStandardError (Join-Path $out 'presentmon-stop.stderr.txt') -PassThru -NoNewWindow
+                try {
+                    if (!$stopper.WaitForExit(10000)) { $stopper.Kill(); [void]$stopper.WaitForExit(5000); throw 'PresentMon session stop timed out.' }
+                    $presentMonStopExitCode = $stopper.ExitCode
+                } finally { $stopper.Dispose() }
+                if (!$presentMon.WaitForExit(15000)) { throw 'PresentMon did not exit after named session stop.' }
+                if ($presentMonStopExitCode -ne 0) { throw "PresentMon session stop exit code: $presentMonStopExitCode" }
+            }
+            $presentMonExitCode = $presentMon.ExitCode
+            if ($presentMonExitCode -ne 0) { throw "PresentMon exit code: $presentMonExitCode" }
+        } catch { $cleanupErrors.Add("PresentMon: $($_.Exception.Message)") }
+        finally {
+            # Never mark a forcibly killed collector as verified. Preserve its partial CSV for diagnosis.
+            try {
+                if (!$presentMon.HasExited) {
+                    $presentMonKilled = $true
+                    $presentMon.Kill()
+                    if (!$presentMon.WaitForExit(5000)) { throw 'PresentMon process did not stop.' }
+                }
+                if ($presentMon.HasExited) { $presentMonExitCode = $presentMon.ExitCode }
+            } catch { $cleanupErrors.Add("PresentMon process cleanup: $($_.Exception.Message)") }
+            $presentMon.Dispose()
+        }
+        try {
+            $csv = Join-Path $out 'presentmon.csv'
+            if (!(Test-Path -LiteralPath $csv -PathType Leaf)) { throw 'PresentMon CSV missing.' }
+            $rows = @(Import-Csv -LiteralPath $csv)
+            $presentMonRows = $rows.Count
+            if (!$rows.Count) { throw 'PresentMon CSV contains no frames.' }
+            $columns = @($rows[0].PSObject.Properties.Name)
+            foreach ($column in @('ProcessID','SwapChainAddress','CPUStartQPC')) {
+                if ($column -notin $columns) { throw "Unsupported PresentMon CSV: missing $column." }
+            }
+            if (@($rows | Where-Object { $_.ProcessID -ne [string]$process.Id }).Count) { throw 'PresentMon captured a different PID.' }
+            if ($result -eq 'completed' -and !$presentMonKilled -and $presentMonExitCode -eq 0 -and ($presentMonStopMethod -eq 'collector-exit' -or ($presentMonStopMethod -eq 'named-session-stop' -and $presentMonStopExitCode -eq 0)) -and $cleanupErrors.Count -eq 0) {
+                $presentMonVerified = $true
+            }
+        } catch { $cleanupErrors.Add("PresentMon CSV: $($_.Exception.Message)") }
+    }
     if ($started -and $process.HasExited) { $exitCode = $process.ExitCode }
     # Never delete or overwrite another request. Preserve an unclaimed matching one for inspection.
     if ($armed -and (Test-Path -LiteralPath $request)) {
@@ -341,7 +425,12 @@ try {
         }
         try {
             if ($processSamples.Count -gt 0) {
-                $processSamples.ToArray() | Export-Csv -LiteralPath (Join-Path $out 'process-metrics.csv') -NoTypeInformation -Encoding UTF8
+                # Export-Csv stringifies numbers using the current culture. Normalize explicitly.
+                $processSamples.ToArray() | ForEach-Object {
+                    $_.elapsed_ms = ([double]$_.elapsed_ms).ToString('0.###', $invariant)
+                    $_.cpu_total_ms = ([double]$_.cpu_total_ms).ToString('0.###', $invariant)
+                    $_
+                } | Export-Csv -LiteralPath (Join-Path $out 'process-metrics.csv') -NoTypeInformation -Encoding UTF8
             } elseif ($started) { throw 'No live process metric samples.' }
             if ($processSampleErrors.Count -gt 0) { throw 'One or more live process metric samples failed.' }
         } catch { $cleanupErrors.Add("Process metrics: $($_.Exception.Message)") }
@@ -354,6 +443,8 @@ try {
                 profilerCaptureId = $captureId; effectiveProfilerMode = $captureMode; profilerWriterStatus = $captureWriterStatus; profilerModeRestored = $profilerModeRestored
                 profilerDllOriginalSha256 = $profilerDllHash; profilerDllRestored = $profilerDllRestored
                 processSampleCount = $processSamples.Count; processSampleErrors = @($processSampleErrors.ToArray())
+                presentMonRequested = [bool]$PresentMonExe; presentMonVerified = $presentMonVerified; presentMonExitCode = $presentMonExitCode; presentMonRows = $presentMonRows
+                presentMonStopMethod = $presentMonStopMethod; presentMonStopExitCode = $presentMonStopExitCode; presentMonKilled = $presentMonKilled
                 artifactsMayBePartial = ($result -ne 'completed'); cleanupErrors = @($cleanupErrors.ToArray())
             })
             Write-Host "Supervisor: $result; artifacts: $out"

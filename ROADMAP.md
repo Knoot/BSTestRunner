@@ -13,7 +13,8 @@ Goal: reproduce real local gameplay sequences without manual timing, without cou
 | TR-0004a | External PowerShell supervisor: one-shot launch, PID-bound journal, timeouts, game logs and pre-launch binary inventory | Windows startup control passed |
 | TR-0004b | BSProfiler capture correlation, mode orchestration and initial profiler settings inventory | Windows Passive/Disabled startup passed |
 | TR-0004c | Absent-profiler baseline and exact DLL restoration | Windows Absent/Passive startup passed |
-| TR-0004d | External process CPU/memory sampling and short one-song supervisor smoke | Windows validation pending |
+| TR-0004d | External process CPU/memory sampling and short one-song supervisor smoke | Windows Absent/Passive gameplay smoke passed; locale fix in TR-0004e |
+| TR-0004e | Optional PID-targeted PresentMon capture and invariant process metrics | Windows validation pending |
 | TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
 
 Constraints: no gameplay per-frame allocations from the runner where practical; prefer native events to polling and avoid Harmony where possible; keep the runner identical between baseline and measured tests. BSProfiler must exclude BSTestRunner from callback instrumentation in Full (future BSProfiler change). A scene-load signal does not prove UI/map-library readiness. Use explicit deadlines and fail rather than choosing an unintended level. Do not send automated results to online leaderboards. Do not modify score submission until a reliable local-only test path is verified. Preserve real gameplay path and record actual settings and map identity.
