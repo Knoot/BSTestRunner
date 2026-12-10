@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
-    [ValidateSet('startup','playlist-smoke','playlist')][string]$Scenario = 'startup',
+    [ValidateSet('startup','play-smoke-fast','playlist-smoke','playlist')][string]$Scenario = 'startup',
     [string]$GameArguments = '',
     [ValidateSet('Current','Absent','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
@@ -65,6 +65,11 @@ $captureMode = $null
 $captureWriterStatus = $null
 $profilerModeRestored = $null
 $cleanupErrors = New-Object 'System.Collections.Generic.List[string]'
+# Sample the launched process externally, at most once per existing polling cycle.
+# Keep samples in memory; serialize after polling ends, never during gameplay.
+$processSamples = New-Object 'System.Collections.Generic.List[object]'
+$processSampleErrors = New-Object 'System.Collections.Generic.List[string]'
+$lastSampleAt = -1000.0
 function Write-JsonFile($Path, $Value) {
     $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Path -Encoding UTF8
 }
@@ -171,7 +176,7 @@ try {
         steamEnvironment = $steamEnvironment
         utc = [DateTime]::UtcNow.ToString('o'); requestedProfilerMode = $Mode; profilerModeFile = $modeFileValue; offlineProfileAcknowledged = [bool]$OfflineTestProfile
         claimTimeoutSeconds = $ClaimTimeoutSeconds; timeoutSeconds = $TimeoutSeconds; exitTimeoutSeconds = $ExitTimeoutSeconds
-        stopOnFailure = [bool]$StopOnFailure; os = [Environment]::OSVersion.VersionString; powerShell = $PSVersionTable.PSVersion.ToString()
+        processSampleIntervalMs = 1000; stopOnFailure = [bool]$StopOnFailure; os = [Environment]::OSVersion.VersionString; powerShell = $PSVersionTable.PSVersion.ToString()
     })
     # Stage on the same volume; File.Move refuses to replace an existing request.
     $temp = Join-Path $root ("supervisor-$id.tmp")
@@ -198,6 +203,27 @@ try {
     $completionAt = $null
     $previousStatus = ''
     while (!$process.HasExited) {
+        $sampleAt = $clock.Elapsed.TotalMilliseconds
+        if (($sampleAt - $lastSampleAt) -ge 1000) {
+            $lastSampleAt = $sampleAt
+            try {
+                $process.Refresh()
+                if (!$process.HasExited) {
+                    $sampleUtc = [DateTime]::UtcNow.ToString('o')
+                    $cpuMs = $process.TotalProcessorTime.TotalMilliseconds
+                    $workingSet = $process.WorkingSet64
+                    $privateBytes = $process.PrivateMemorySize64
+                    $processSamples.Add([pscustomobject][ordered]@{
+                        utc = $sampleUtc; elapsed_ms = [Math]::Round($sampleAt, 3); pid = $process.Id
+                        cpu_total_ms = [Math]::Round($cpuMs, 3); working_set_bytes = $workingSet; private_bytes = $privateBytes
+                    })
+                }
+            } catch {
+                # An exit racing the sample is normal; other errors invalidate the measurement.
+                $sampleFailure = $_.Exception.Message
+                if (!$process.HasExited) { $processSampleErrors.Add($sampleFailure) }
+            }
+        }
         if ($null -eq $run) { $run = Find-Claim }
         if ($null -eq $run -and $clock.Elapsed.TotalSeconds -ge $ClaimTimeoutSeconds) { $result = 'claim-timeout'; throw 'Runner did not claim the request in time.' }
         if ($null -ne $run) {
@@ -313,6 +339,12 @@ try {
                 $profilerDllRestored = $true
             } catch { $profilerDllRestored = $false; $cleanupErrors.Add("Profiler DLL restore: $($_.Exception.Message)") }
         }
+        try {
+            if ($processSamples.Count -gt 0) {
+                $processSamples.ToArray() | Export-Csv -LiteralPath (Join-Path $out 'process-metrics.csv') -NoTypeInformation -Encoding UTF8
+            } elseif ($started) { throw 'No live process metric samples.' }
+            if ($processSampleErrors.Count -gt 0) { throw 'One or more live process metric samples failed.' }
+        } catch { $cleanupErrors.Add("Process metrics: $($_.Exception.Message)") }
         if ($result -eq 'completed' -and $cleanupErrors.Count -ne 0) { $result = 'artifact-failed' }
         $exited = $started -and $process.HasExited
         try {
@@ -321,6 +353,7 @@ try {
                 exitCode = $exitCode; elapsedSeconds = $clock.Elapsed.TotalSeconds; runnerId = $(if ($null -ne $run) { $run.Name } else { $null })
                 profilerCaptureId = $captureId; effectiveProfilerMode = $captureMode; profilerWriterStatus = $captureWriterStatus; profilerModeRestored = $profilerModeRestored
                 profilerDllOriginalSha256 = $profilerDllHash; profilerDllRestored = $profilerDllRestored
+                processSampleCount = $processSamples.Count; processSampleErrors = @($processSampleErrors.ToArray())
                 artifactsMayBePartial = ($result -ne 'completed'); cleanupErrors = @($cleanupErrors.ToArray())
             })
             Write-Host "Supervisor: $result; artifacts: $out"

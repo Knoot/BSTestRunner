@@ -82,3 +82,11 @@ Passive PID 6828 and Disabled PID 45344, startup runs 20261210-071803-496 and 20
 ## TR-0004c validation
 
 Run startup with Absent, then Passive. Expect no profiler DLL in the Absent launch inventory, no profiler capture or log evidence, completed runner, exit 0, profilerDllRestored=true, restored SHA256 equal to profiler-dll.original.json; no backup remains. Passive must capture normally with the restored DLL. Compare inventory excluding only BSProfiler.dll. Verify mode.txt remains unchanged by Absent. Existing recovery backup must cause refusal, never overwrite. Forced supervisor termination recovery and failure-path tests remain pending. PowerShell execution not tested in development environment.
+
+### TR-0004c runtime evidence
+
+Absent PID 43460 (20261210-072156-044) and Passive PID 10296 (20261210-072223-217) both completed, exit 0, elapsed 25.298949 s and 25.2597156 s, no cleanup errors. Absent DLL restored true, SHA256 718F6EB0EE08BBC5999BCF79750509914EB454AC600C55C045721869B3F4D549, no capture. Passive capture completed, 178 accepted/written/flushed, zero rejected/unconfirmed/abandoned. Inventory comparison: 353 identical files, plus only the restored BSProfiler.dll in Passive. No performance inference.
+
+## TR-0004d validation
+
+Run startup once to check the metrics file, then play-smoke-fast with Passive in an isolated offline profile and verify process exit, runner completion and PID-correlated capture. Check process-metrics.csv has matching PID, strictly increasing elapsed times, nondecreasing CPU totals, positive memory values and supervisor processSampleCount equal to row count, no processSampleErrors. Align UTC to runner events for gameplay analysis. Repeat the same short scenario with Absent to verify measurements without BSProfiler. Sampling covers the observed live process only, not exact CPU at exit; it is not an independent frame-timing measurement. PowerShell parsing and execution remain unverified in the development environment.
