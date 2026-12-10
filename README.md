@@ -124,3 +124,15 @@ If the collector does not exit on game termination, the supervisor requests a st
 ```
 
 Run in the same isolated offline test profile. The script plans explicit modes and fresh run IDs, rotates their order by one position per repeat, and invokes `test.ps1` sequentially. For two modes, two repeats give AB then BA. `-CooldownSeconds` is optional (default zero); no retries, no automatic killing of a failed game. A failed run or comparison-input mismatch stops the series. `TestResults/series-<id>/series.json` records the plan and status, `runs.jsonl` the accepted run IDs, `reference.json` the comparison inputs. Individual results remain separate `TestResults/<runId>/` directories. Compare the same scenario hash, raw launch arguments, collector SHA256, profiler DLL SHA256, executable/DLL/manifest inventory except BSProfiler.dll and known profiler settings except mode.txt. Differences are checked after each run, not before its launch. This is not a complete game/settings equivalence check or a statistical analysis; map files, local mod data, display settings, network state and hardware conditions remain uncontrolled. Do not run another supervisor or change settings during the series; the installation lock is held per individual run, not for the entire series. No DLL rebuild needed.
+
+### TR-0005b: offline series analysis
+
+Requires Python 3.10+ (standard library only). No game launch or plugin build:
+
+```powershell
+py -3 .\tools\analyze_series.py '.\TestResults\series-<id>' --output '.\analysis.json'
+# Or use the ZIP containing the series directory and its sibling run directories:
+py -3 .\tools\analyze_series.py '.\series-<id>.zip'
+```
+
+The report checks completed series and run status, ordered song events/identity, PID, one swap chain, QPC monotonicity and interval consistency, and coverage of each analyzed window. It analyzes the interval from autoplay-verified to gameplay-returned-to-menu minus two seconds at each end (`--trim-seconds` overrides both margins). Both endpoints of each Present interval must be inside the window; no outlier removal. These are approximate transition-trimmed windows, not exact audio playback boundaries. QPC alignment assumes stable UTC; Present FPS is not displayed FPS. Report includes per-run/per-song metrics and medians across runs (linear-interpolated percentiles; 1% low = reciprocal mean duration of the worst ceil(N/100) intervals). It trusts the series supervisor's input-equivalence checks, does not independently prove all settings match, and does not perform significance testing. Output is JSON, stdout by default; `--output` refuses overwrite. Incomplete/unsupported data fail explicitly.

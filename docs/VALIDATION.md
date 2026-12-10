@@ -108,3 +108,11 @@ Absent PID 38872, Twinkle Twinkle / Easy, supervisor completed, 15057 PresentMon
 ## TR-0005a validation
 
 Use the README command for one short Absent/Passive series. Expect two completed child runs, same request/collector/profiler hash and normalized inventory/settings, `series.json` completed with two run IDs, `runs.jsonl` two entries, normal restoration. For two repeats verify AB/BA rotation. Test mismatched comparison inputs and child failure stop the remaining plan; check that a reused RunId cannot overwrite earlier results. No complete settings equivalence, frame-time aggregation or series-wide installation lock. Windows PowerShell execution not verified in development environment.
+
+### TR-0005a runtime evidence
+
+Series 20261210-074837-307 completed 2/2 (Absent PID 15452, Passive PID 31064), same scenario and comparison fingerprint, 15113/15269 Present rows, no cleanup errors, both game exit 0. Passive writer completed 15450 accepted/written/flushed, zero rejected/unconfirmed/abandoned. One run per mode is not a performance conclusion.
+
+## TR-0005b validation
+
+Run the offline analyzer against the completed series ZIP or directory. With default 2 s trim, expect 14415 and 14426 intervals, mean Present FPS 164.5303 and 164.5411, P99 6.946284 and 6.99635 ms (Absent and Passive respectively). Approximate windows ~87.6 s; coverage above 99.98%. Verify refusal for mismatched PID and incomplete series, and existing output path. Multi-song and repeated-mode runtime data not yet tested. No game changes.
