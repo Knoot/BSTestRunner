@@ -333,14 +333,23 @@ try {
         try {
             $csv = Join-Path $out 'presentmon.csv'
             if (!(Test-Path -LiteralPath $csv -PathType Leaf)) { throw 'PresentMon CSV missing.' }
-            $rows = @(Import-Csv -LiteralPath $csv)
-            $presentMonRows = $rows.Count
-            if (!$rows.Count) { throw 'PresentMon CSV contains no frames.' }
-            $columns = @($rows[0].PSObject.Properties.Name)
-            foreach ($column in @('ProcessID','SwapChainAddress','CPUStartQPC')) {
-                if ($column -notin $columns) { throw "Unsupported PresentMon CSV: missing $column." }
+            # Stream the CSV: a multi-hour capture can contain millions of rows.
+            # Do not retain row objects or collect mismatches into another array.
+            $presentMonRows = [long]0
+            $expectedPid = [string]$process.Id
+            $unexpectedPid = $false
+            Import-Csv -LiteralPath $csv | ForEach-Object {
+                if ($presentMonRows -eq 0) {
+                    $columns = @($_.PSObject.Properties.Name)
+                    foreach ($column in @('ProcessID','SwapChainAddress','CPUStartQPC')) {
+                        if ($column -notin $columns) { throw "Unsupported PresentMon CSV: missing $column." }
+                    }
+                }
+                $presentMonRows++
+                if ($_.ProcessID -ne $expectedPid) { $unexpectedPid = $true }
             }
-            if (@($rows | Where-Object { $_.ProcessID -ne [string]$process.Id }).Count) { throw 'PresentMon captured a different PID.' }
+            if ($presentMonRows -eq 0) { throw 'PresentMon CSV contains no frames.' }
+            if ($unexpectedPid) { throw 'PresentMon captured a different PID.' }
             # A clean exit and a consistent CSV do not rule out dropped Present/ETW events.
             foreach ($logName in @('presentmon.stdout.txt','presentmon.stderr.txt')) {
                 $logPath = Join-Path $out $logName
