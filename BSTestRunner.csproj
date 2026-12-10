@@ -6,6 +6,7 @@
     <AssemblyName>BSTestRunner</AssemblyName>
     <RootNamespace>BSTestRunner</RootNamespace>
     <Version>0.1.0</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="IPA.Loader">

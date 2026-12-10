@@ -32,4 +32,14 @@ Launch PCMod normally. Do not interact with the game during this test. The reque
 
 Output: `UserData/BSTestRunner/runs/<run-id>/scenario.json`, `events.jsonl` and `status.txt`. `completed` means the scenario completed, not proof the process exited. `game-exit-callback` is an additional exit observation; an external runner must verify process exit. In a crash, journal/status may be incomplete. `quitOnComplete: false` leaves the game open.
 
+## TR-0002a: offline API probe
+
+The separate .NET 10 console tool reads selected game and SongCore metadata via PEReader, without loading or executing those assemblies. It reports controller, beatmap and AutoPlay-related type/member signatures, DLL hashes and MVIDs. It does not decompile method bodies or export DLLs. No third-party package is required. The tool is excluded from the net48 plugin build.
+
+```powershell
+dotnet run --project .\tools\ApiProbe\ApiProbe.csproj -c Release -- 'X:\BSManager\BSInstances\1.40.8' '.\api-report-1.40.8.txt'
+```
+
+Use a new report path on repeats. Share the report, even if partial. Signatures alone do not establish UI readiness or prove that a method is safe to call. The game plugin behavior is unchanged; no game launch or staging required.
+
 See [roadmap](ROADMAP.md) and [validation](docs/VALIDATION.md).

@@ -9,3 +9,4 @@
 TestResults/
 runs/
 run-once.json
+api-report*.txt
