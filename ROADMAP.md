@@ -8,8 +8,8 @@ Goal: reproduce real local gameplay sequences without manual timing, without cou
 | TR-0002a | Offline API signature report from exact game/SongCore binaries | 1.40.8 report generated; 204 matched types, no errors |
 | TR-0002b | Game API adapter for 1.40.8, wait for actual menu/SongCore readiness, local map hash/characteristic/difficulty resolution and selection-only verification | 1.40.8 first selection smoke passed; later entries resolved but not selected |
 | TR-0003a | Offline AutoPlay/F8 and score-suppression candidate discovery | Report generated; 304 DLLs, no errors |
-| TR-0003b | Single-song launch with --auto_play (initial offline validation, normal mod set), verify playback and non-submittable cleared results, Continue, final wait and exit | Pending smoke |
-| TR-0003c | Verify normal modset submission protection; repeat maps and compare F8 path | Planned |
+| TR-0003b | Single-song launch with --auto_play (initial offline validation, normal mod set), verify playback and non-submittable cleared results, Continue, final wait and exit | 1.40.8 single-song smoke passed |
+| TR-0003c | Playlist in order, reselect after Continue, compare F8 path and verify submission protection | Playlist smoke pending; F8 equivalence open |
 | TR-0004 | PowerShell process supervisor, timeout/crash detection, artifact collection, SHA256 and environment inventory | Planned |
 | TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
 

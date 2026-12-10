@@ -17,7 +17,7 @@ namespace BSTestRunner
             bool flag = false;
             foreach (string arg in Environment.GetCommandLineArgs())
                 if (arg == "--auto_play") flag = true;
-            if (!flag) throw new InvalidOperationException("play-smoke requires the game's --auto_play launch argument.");
+            if (!flag) throw new InvalidOperationException("Playback requires the game's --auto_play launch argument.");
             var rankingClients = new List<string>();
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -39,7 +39,61 @@ namespace BSTestRunner
 
         public IEnumerator PlaySmoke()
         {
-            SongSpec song = _scenario.Songs![_scenario.SelectSongIndex];
+            var songs = _scenario.Songs!;
+            int start = _scenario.SelectSongIndex;
+            int endExclusive = _scenario.IsPlaylist ? songs.Length : start + 1;
+            for (int index = start; index < endExclusive; index++)
+            {
+                if (index != start)
+                {
+                    // Continue must have returned to the current Solo selection, not the root menu.
+                    _journal.Event("between-songs-wait-start", "seconds=" + _scenario.BetweenSongsWaitSeconds);
+                    double waitEnd = _journal.ElapsedSeconds + _scenario.BetweenSongsWaitSeconds;
+                    while (_journal.ElapsedSeconds < waitEnd)
+                    {
+                        CheckMenu(double.MaxValue, "between songs wait");
+                        if (!SelectionReadyAfterResults()) throw new InvalidOperationException("Selection changed between songs.");
+                        yield return _poll;
+                    }
+                    CheckMenu(double.MaxValue, "next song selection");
+                    if (!SelectionReadyAfterResults()) throw new InvalidOperationException("Selection not ready for next song.");
+                    _journal.Event("between-songs-wait-complete");
+                    double deadline = Deadline();
+                    while (!Bool(_loader, null, "AreSongsLoaded", Static) || Bool(_loader, null, "AreSongsLoading", Static))
+                    {
+                        CheckMenu(deadline, "SongCore readiness before next song");
+                        yield return _poll;
+                    }
+                    object solo = FindUniqueReadySolo() ?? throw new InvalidOperationException("No ready Solo for next song.");
+                    var selection = SelectSong(solo, index);
+                    try { while (selection.MoveNext()) yield return selection.Current; }
+                    finally { (selection as IDisposable)?.Dispose(); }
+                    selection = null!;
+                    // Do not retain menu controllers across the next gameplay scene.
+                    solo = null!;
+                }
+                _journal.Event("song-start", "index=" + index + "; " + Describe(songs[index]));
+                var play = PlayOne(songs[index]);
+                try { while (play.MoveNext()) yield return play.Current; }
+                finally { (play as IDisposable)?.Dispose(); }
+                play = null!;
+                _journal.Event("song-completed", "index=" + index + "; " + Describe(songs[index]));
+            }
+            _journal.Event("shutdown-wait-start", "seconds=" + _scenario.ShutdownWaitSeconds);
+            double end = _journal.ElapsedSeconds + _scenario.ShutdownWaitSeconds;
+            while (_journal.ElapsedSeconds < end)
+            {
+                if (SceneManager.GetActiveScene().name != "MainMenu") throw new InvalidOperationException("Left MainMenu during shutdown wait.");
+                yield return _poll;
+            }
+            if (SceneManager.GetActiveScene().name != "MainMenu") throw new InvalidOperationException("Left MainMenu during shutdown wait.");
+            _journal.Event("shutdown-wait-complete");
+            _journal.Finish("completed", "Playback smoke; songsCompleted=" + (endExclusive - start) + "; not a benchmark.");
+            if (_scenario.QuitOnComplete) Application.Quit();
+        }
+
+        private IEnumerator PlayOne(SongSpec song)
+        {
             RequestPlay(song);
             double deadline = Deadline();
             while (SceneManager.GetActiveScene().name != "GameCore")
@@ -77,17 +131,6 @@ namespace BSTestRunner
                 yield return _poll;
             }
             _journal.Event("song-selection-returned");
-            _journal.Event("shutdown-wait-start", "seconds=" + _scenario.ShutdownWaitSeconds);
-            double end = _journal.ElapsedSeconds + _scenario.ShutdownWaitSeconds;
-            while (_journal.ElapsedSeconds < end)
-            {
-                if (SceneManager.GetActiveScene().name != "MainMenu") throw new InvalidOperationException("Left MainMenu during shutdown wait.");
-                yield return _poll;
-            }
-            if (SceneManager.GetActiveScene().name != "MainMenu") throw new InvalidOperationException("Left MainMenu during shutdown wait.");
-            _journal.Event("shutdown-wait-complete");
-            _journal.Finish("completed", "Single-song playback smoke; not a benchmark.");
-            if (_scenario.QuitOnComplete) Application.Quit();
         }
 
         private void RequestPlay(SongSpec song)

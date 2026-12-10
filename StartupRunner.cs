@@ -63,7 +63,7 @@ namespace BSTestRunner
             {
                 // Flatten the iterator so GuardedRun observes exceptions from every step.
                 var adapter = new Selection1408(scenario, journal);
-                if (scenario.IsPlaySmoke) adapter.CheckPlaySmokeEnvironment();
+                if (scenario.IsPlayback) adapter.CheckPlaySmokeEnvironment();
                 var selection = adapter.Run();
                 try
                 {
@@ -72,7 +72,7 @@ namespace BSTestRunner
                 finally { (selection as IDisposable)?.Dispose(); }
                 // Drop the selection iterator (and its menu/level references) before gameplay.
                 selection = null!;
-                if (scenario.IsPlaySmoke)
+                if (scenario.IsPlayback)
                 {
                     var play = adapter.PlaySmoke();
                     try { while (play.MoveNext()) yield return play.Current; }

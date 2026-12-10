@@ -78,3 +78,8 @@ The exact selection is rechecked before invoking the normal Play button event. A
 $root = 'X:\BSManager\BSInstances\1.40.8\UserData\BSTestRunner'
 Copy-Item .\examples\play-smoke.json "$root\run-once.json"
 ```
+
+
+### TR-0003c: ordered playlist smoke
+
+`playlist` runs every entry in `songs` exactly once in array order (`selectSongIndex` must be 0). It resolves the complete list before initial navigation, re-resolves the exact next song in the current Solo selection after Continue, and verifies every launch and result as in play-smoke. `betweenSongsWaitSeconds` defaults to 0. Initial and final waits are applied only once. A failure aborts the entire run and leaves the game open. No automatic retries, no new Harmony patches. Use `examples/playlist-smoke.json` for two short songs and zero artificial delays; `examples/playlist.json` has all three benchmark songs in original order and 30-second initial/final waits. Network isolation and the `--auto_play` argument remain required for validation; keep the usual mod set. This is still a functional test, not an established performance benchmark.

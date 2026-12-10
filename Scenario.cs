@@ -32,10 +32,16 @@ namespace BSTestRunner
         public int ShutdownWaitSeconds { get; set; } = 30;
 
         [JsonIgnore]
-        public bool IsSelection => Name == "select" || IsPlaySmoke;
+        public bool IsSelection => Name == "select" || IsPlayback;
 
         [JsonIgnore]
-        public bool IsPlaySmoke => Name == "play-smoke";
+        public bool IsPlayback => Name == "play-smoke" || IsPlaylist;
+
+        [JsonIgnore]
+        public bool IsPlaylist => Name == "playlist";
+
+        [JsonProperty("betweenSongsWaitSeconds")]
+        public int BetweenSongsWaitSeconds { get; set; }
 
         public static Scenario Load(string path)
         {
@@ -44,8 +50,8 @@ namespace BSTestRunner
                 throw new InvalidDataException("Scenario exceeds 64 KiB.");
             var scenario = JsonConvert.DeserializeObject<Scenario>(File.ReadAllText(path),
                 new JsonSerializerSettings { MissingMemberHandling = MissingMemberHandling.Error });
-            if (scenario == null || (scenario.Name != "startup" && scenario.Name != "select" && scenario.Name != "play-smoke"))
-                throw new InvalidDataException("Supported scenarios: startup, select, play-smoke.");
+            if (scenario == null || (scenario.Name != "startup" && scenario.Name != "select" && scenario.Name != "play-smoke" && scenario.Name != "playlist"))
+                throw new InvalidDataException("Supported scenarios: startup, select, play-smoke, playlist.");
             if (scenario.StartupWaitSeconds < 0 || scenario.StartupWaitSeconds > 3600)
                 throw new InvalidDataException("startupWaitSeconds must be between 0 and 3600.");
             if (scenario.MenuTimeoutSeconds < 1 || scenario.MenuTimeoutSeconds > 1800)
@@ -53,7 +59,7 @@ namespace BSTestRunner
             if (scenario.IsSelection)
             {
                 if (scenario.Songs == null || scenario.Songs.Length == 0 || scenario.Songs.Length > 64)
-                    throw new InvalidDataException("select requires 1–64 songs.");
+                    throw new InvalidDataException("Selection/playback requires 1–64 songs.");
                 if (scenario.SelectSongIndex < 0 || scenario.SelectSongIndex >= scenario.Songs.Length)
                     throw new InvalidDataException("selectSongIndex is outside songs (zero-based).");
                 foreach (var song in scenario.Songs)
@@ -61,7 +67,9 @@ namespace BSTestRunner
                     if (song == null) throw new InvalidDataException("Null song entry.");
                     song.Validate();
                 }
-                if (!scenario.IsPlaySmoke && scenario.QuitOnComplete)
+                if (scenario.IsPlaylist && scenario.SelectSongIndex != 0)
+                    throw new InvalidDataException("playlist requires selectSongIndex=0; every entry runs in order.");
+                if (!scenario.IsPlayback && scenario.QuitOnComplete)
                     throw new InvalidDataException("select must leave the game open for inspection (quitOnComplete=false).");
             }
             else if (scenario.Songs != null || scenario.SelectSongIndex != 0)
@@ -70,6 +78,9 @@ namespace BSTestRunner
                 throw new InvalidDataException("playTimeoutSeconds must be between 1 and 3600.");
             if (scenario.ShutdownWaitSeconds < 0 || scenario.ShutdownWaitSeconds > 3600)
                 throw new InvalidDataException("shutdownWaitSeconds must be between 0 and 3600.");
+            if (scenario.BetweenSongsWaitSeconds < 0 || scenario.BetweenSongsWaitSeconds > 3600 ||
+                (!scenario.IsPlaylist && scenario.BetweenSongsWaitSeconds != 0))
+                throw new InvalidDataException("betweenSongsWaitSeconds must be 0–3600 and nonzero only for playlist.");
             return scenario;
         }
     }

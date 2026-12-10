@@ -1,0 +1,30 @@
+{
+  "scenario": "playlist",
+  "startupWaitSeconds": 30,
+  "menuTimeoutSeconds": 180,
+  "quitOnComplete": true,
+  "selectSongIndex": 0,
+  "songs": [
+    {
+      "hash": "4F184853107FE7069DC712FE55EEA7FD81C7B036",
+      "songName": "With Rob as My Witness",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "8A96174287251A204891D89E3AE876995A015C31",
+      "songName": "Helldivers 2 Theme",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "2C99555987BF408172D4A2D639DC34CCCDAD18EF",
+      "songName": " Twinkle Twinkle",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    }
+  ],
+  "playTimeoutSeconds": 600,
+  "shutdownWaitSeconds": 30,
+  "betweenSongsWaitSeconds": 0
+}

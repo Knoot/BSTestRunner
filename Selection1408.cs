@@ -70,10 +70,9 @@ namespace BSTestRunner
             _journal.Event("menu-and-songcore-ready");
             // Resolve every requested entry before any navigation. Never substitute another level/difficulty.
             var songs = _scenario.Songs!;
-            var resolved = new object[songs.Length];
             for (int i = 0; i < songs.Length; i++)
             {
-                resolved[i] = Resolve(songs[i]);
+                _ = Resolve(songs[i]);
                 _journal.Event("song-resolved", "index=" + i + "; " + Describe(songs[i]));
             }
             _journal.Event("startup-wait-start", "seconds=" + _scenario.StartupWaitSeconds);
@@ -97,6 +96,17 @@ namespace BSTestRunner
             }
             if (!_solo.IsInstanceOfType(solo)) throw new InvalidOperationException("Unexpected Solo coordinator.");
             _journal.Event("solo-menu-ready");
+            var selection = SelectSong(solo, _scenario.SelectSongIndex, main);
+            try { while (selection.MoveNext()) yield return selection.Current; }
+            finally { (selection as IDisposable)?.Dispose(); }
+        }
+
+        // Reacquire menu controllers for every selection; never reuse a previous scene's views.
+        private IEnumerator SelectSong(object solo, int index, object? main = null)
+        {
+            SongSpec song = _scenario.Songs![index];
+            object level = Resolve(song);
+            EnsureSolo(main, solo);
             object nav = RequiredField(_selectionFlow, solo, "levelSelectionNavigationController");
             object filter = RequiredField(_nav, nav, "_levelFilteringNavigationController");
             object collection = RequiredField(_nav, nav, "_levelCollectionNavigationController");
@@ -106,14 +116,12 @@ namespace BSTestRunner
             object table = RequiredField(_collectionView, listView, "_levelCollectionTableView");
             object detailController = RequiredField(_collection, collection, "_levelDetailViewController");
             object detail = RequiredField(_detailController, detailController, "_standardLevelDetailView");
-            SongSpec song = songs[_scenario.SelectSongIndex];
-            object level = resolved[_scenario.SelectSongIndex];
-            deadline = Deadline();
+            double deadline = Deadline();
             while (!ReadyView(category) || !ReadyFlow(solo))
             {
-                CheckMenu(deadline, "level collection readiness"); EnsureSolo(main!, solo); yield return _poll;
+                CheckMenu(deadline, "level collection readiness"); EnsureSolo(main, solo); yield return _poll;
             }
-            EnsureSolo(main!, solo);
+            EnsureSolo(main, solo);
             // Select All only if the target is not already in the current list. The actual category index is read, not hard-coded.
             if (!ReadyView(listView) || !TableContains(table, level))
             {
@@ -125,15 +133,15 @@ namespace BSTestRunner
             deadline = Deadline();
             while (!ReadyFlow(solo) || !ReadyView(listView) || !TableContains(table, level))
             {
-                CheckMenu(deadline, "requested level to appear in list"); EnsureSolo(main!, solo); yield return _poll;
+                CheckMenu(deadline, "requested level to appear in list"); EnsureSolo(main, solo); yield return _poll;
             }
-            EnsureSolo(main!, solo);
+            EnsureSolo(main, solo);
             Invoke(_collection, collection, "SelectLevel", Public, new[] { _level }, level);
             _journal.Event("song-selection-requested", Describe(song));
             deadline = Deadline();
             while (!ReadyView(detailController) || !SameLevel(Prop(_detailController, detailController, "beatmapLevel"), level))
             {
-                CheckMenu(deadline, "level detail selection"); EnsureSolo(main!, solo); yield return _poll;
+                CheckMenu(deadline, "level detail selection"); EnsureSolo(main, solo); yield return _poll;
             }
             // UI controllers are populated asynchronously. Wait for the actual requested option to be available.
             object charController = RequiredField(_detail, detail, "_beatmapCharacteristicSegmentedControlController");
@@ -144,7 +152,7 @@ namespace BSTestRunner
                 int idx;
                 while ((idx = IndexOf(Field(_characteristicController, charController, "_currentlyAvailableBeatmapCharacteristics"), x => CharacteristicName(x) == song.Characteristic)) < 0)
                 {
-                    CheckMenu(deadline, "characteristic option"); EnsureSolo(main!, solo); yield return _poll;
+                    CheckMenu(deadline, "characteristic option"); EnsureSolo(main, solo); yield return _poll;
                 }
                 SelectSegment(_characteristicController, charController, "_segmentedControl", "HandleBeatmapCharacteristicSegmentedControlDidSelectCell", idx,
                     () => CharacteristicName(Prop(_characteristicController, charController, "selectedBeatmapCharacteristic")) == song.Characteristic);
@@ -153,7 +161,7 @@ namespace BSTestRunner
             deadline = Deadline();
             while (CharacteristicName(Prop(_characteristicController, charController, "selectedBeatmapCharacteristic")) != song.Characteristic)
             {
-                CheckMenu(deadline, "selected characteristic"); EnsureSolo(main!, solo); yield return _poll;
+                CheckMenu(deadline, "selected characteristic"); EnsureSolo(main, solo); yield return _poll;
             }
             if (Convert.ToString(Prop(_difficultyController, diffController, "selectedDifficulty")) != song.Difficulty)
             {
@@ -161,22 +169,22 @@ namespace BSTestRunner
                 int idx;
                 while ((idx = IndexOf(Field(_difficultyController, diffController, "_difficulties"), x => Convert.ToString(x) == song.Difficulty)) < 0)
                 {
-                    CheckMenu(deadline, "difficulty option"); EnsureSolo(main!, solo); yield return _poll;
+                    CheckMenu(deadline, "difficulty option"); EnsureSolo(main, solo); yield return _poll;
                 }
                 SelectSegment(_difficultyController, diffController, "_difficultySegmentedControl", "HandleDifficultySegmentedControlDidSelectCell", idx,
                     () => Convert.ToString(Prop(_difficultyController, diffController, "selectedDifficulty")) == song.Difficulty);
                 _journal.Event("difficulty-selection-requested", song.Difficulty);
             }
             deadline = Deadline();
-            // Verify both the visible detail model and the navigation key, and wait for Play readiness. Never click Play in this increment.
+            // Verify both detail and navigation keys, and wait for Play readiness.
             while (!ReadyView(detailController) || !KeyMatches(Prop(_detail, detail, "beatmapKey"), song) ||
                    !KeyMatches(Prop(_nav, nav, "beatmapKey"), song) || !PlayReady(detail))
             {
-                CheckMenu(deadline, "matching ready beatmap key"); EnsureSolo(main!, solo); yield return _poll;
+                CheckMenu(deadline, "matching ready beatmap key"); EnsureSolo(main, solo); yield return _poll;
             }
-            EnsureSolo(main!, solo);
-            _journal.Event("selection-verified", "index=" + _scenario.SelectSongIndex + "; " + Describe(song));
-            if (_scenario.IsPlaySmoke) _verifiedSolo = solo;
+            EnsureSolo(main, solo);
+            _journal.Event("selection-verified", "index=" + index + "; " + Describe(song));
+            if (_scenario.IsPlayback) _verifiedSolo = solo;
             else _journal.Finish("completed", "Selection only; Play was not pressed.");
         }
 
@@ -262,10 +270,10 @@ namespace BSTestRunner
             if (!ReadyFlow(main) || !ReadyView(menu) || Child(main) != null)
                 throw new InvalidOperationException("Main menu changed during startup wait.");
         }
-        private void EnsureSolo(object main, object solo)
+        private void EnsureSolo(object? main, object solo)
         {
             CheckMenu(double.MaxValue, "Solo selection");
-            if (!ReferenceEquals(Child(main), solo) || !(solo is Object unity) || unity == null ||
+            if ((main != null && !ReferenceEquals(Child(main), solo)) || !(solo is Object unity) || unity == null ||
                 !Bool(_flow, solo, "isActivated", Public) || Child(solo) != null)
                 throw new InvalidOperationException("Solo flow changed during selection.");
         }
