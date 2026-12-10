@@ -66,3 +66,15 @@ dotnet run --project .\tools\ApiProbe\ApiProbe.csproj -c Release -- --autoplay '
 ```
 
 The offline tool reads managed game and installed plugin metadata/IL, looks for AutoPlay names/strings, F8 input candidates and score-submission-related members. It never loads the inspected DLLs or changes the game. Candidate method IL is bounded; unrelated string literals are omitted. The report is not a guarantee of AutoPlay or leaderboard safety. No change to the runner DLL behavior.
+
+### TR-0003b: isolated playback smoke
+
+`examples/play-smoke.json` runs the first benchmark song, then waits 30 seconds after returning from Results and quits. Start the game with `--auto_play` in addition to your normal PCMod arguments. This uses the native command-line playback route, not a synthesized F8 press; the two routes are not yet established as equivalent for profiling. Keep the normal installed mod set, including ScoreSaber, BeatLeader and AccSaber. For initial validation use a separate test profile with network access blocked; do not reconnect a profile that may have queued automated scores. The runner records the three known ranking client assembly names and MVIDs, requires the inspected SongCore/SiraUtil binaries and the launch flag, and checks the native non-submittable result. It does not guarantee submission suppression by every client, or verify network isolation. This is not a benchmark.
+
+The exact selection is rechecked before invoking the normal Play button event. After GameCore activation, the scene container's playback/recording state is checked once after transition readiness. While playing, only the active scene is polled at 250 ms intervals. After returning to MainMenu, verify the actual result key, Cleared state and SiraUtil `ScoreSubmissionEnabled=false`, then Continue, wait for selection to return, wait 30 s, and request normal application quit. Result verification is retrospective; it is not a pre-submission firewall. No direct score suppression changes or Harmony patches are installed. Unsupported runtime signatures fail rather than falling back. The UnityEvent Invoke and Zenject Resolve(Type) signatures are checked at runtime.
+
+```powershell
+.\build.ps1 -Install
+$root = 'X:\BSManager\BSInstances\1.40.8\UserData\BSTestRunner'
+Copy-Item .\examples\play-smoke.json "$root\run-once.json"
+```

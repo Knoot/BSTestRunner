@@ -62,12 +62,22 @@ namespace BSTestRunner
             if (scenario.IsSelection)
             {
                 // Flatten the iterator so GuardedRun observes exceptions from every step.
-                var selection = new Selection1408(scenario, journal).Run();
+                var adapter = new Selection1408(scenario, journal);
+                if (scenario.IsPlaySmoke) adapter.CheckPlaySmokeEnvironment();
+                var selection = adapter.Run();
                 try
                 {
                     while (selection.MoveNext()) yield return selection.Current;
                 }
                 finally { (selection as IDisposable)?.Dispose(); }
+                // Drop the selection iterator (and its menu/level references) before gameplay.
+                selection = null!;
+                if (scenario.IsPlaySmoke)
+                {
+                    var play = adapter.PlaySmoke();
+                    try { while (play.MoveNext()) yield return play.Current; }
+                    finally { (play as IDisposable)?.Dispose(); }
+                }
                 yield break;
             }
             // MainMenu active is the deliberately limited readiness criterion of TR-0001.

@@ -9,12 +9,13 @@ namespace BSTestRunner
 {
     // A small menu-only adapter for the exact binaries inspected by ApiProbe.
     // No assembly-wide type/method discovery, no Harmony, no game API reference in the startup scenario.
-    internal sealed class Selection1408
+    internal sealed partial class Selection1408
     {
         private const BindingFlags Public = BindingFlags.Public | BindingFlags.Instance;
         private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         private const BindingFlags Static = BindingFlags.Public | BindingFlags.Static;
         private readonly Scenario _scenario;
+        private object? _verifiedSolo;
         private readonly RunJournal _journal;
         private readonly Type _mainFlow, _mainMenu, _solo, _selectionFlow, _nav, _filter, _collection;
         private readonly Type _category, _detailController, _detail, _table, _collectionView, _search;
@@ -175,7 +176,8 @@ namespace BSTestRunner
             }
             EnsureSolo(main!, solo);
             _journal.Event("selection-verified", "index=" + _scenario.SelectSongIndex + "; " + Describe(song));
-            _journal.Finish("completed", "Selection only; Play was not pressed.");
+            if (_scenario.IsPlaySmoke) _verifiedSolo = solo;
+            else _journal.Finish("completed", "Selection only; Play was not pressed.");
         }
 
         private object Resolve(SongSpec song)

@@ -1,0 +1,17 @@
+{
+  "scenario": "play-smoke",
+  "startupWaitSeconds": 30,
+  "menuTimeoutSeconds": 180,
+  "quitOnComplete": true,
+  "selectSongIndex": 0,
+  "songs": [
+    {
+      "hash": "4F184853107FE7069DC712FE55EEA7FD81C7B036",
+      "songName": "With Rob as My Witness",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    }
+  ],
+  "playTimeoutSeconds": 600,
+  "shutdownWaitSeconds": 30
+}

@@ -36,3 +36,11 @@ Commit `e531e104e3386834ecdb2c97381b4a0079328772`, capture `20261210-061511-451-
 ## TR-0003a offline discovery
 
 Run `ApiProbe --autoplay` on the local 1.40.8 installation; inspect candidates and their IL, especially the F8 input branch, command-line flag handling, gameplay AutoPlay state and evidence of local/non-submitted scores. Name and IL matches are candidate evidence, not proof of semantics; native input paths and indirect key bindings may be missed. No game execution or score-related changes.
+
+## TR-0003a evidence
+
+Report `api-report-autoplay-1.40.8.txt` dated 2026-12-10T06:19:02.7993508Z: 304 managed images, 339005 method bodies examined, 235 candidates, 231 printed bodies, zero errors/skips. Main InputActions.Update branches on KeyCode 289 to ToggleAutopilot. GameplayCoreInstaller.InstallBindings ORs `--auto_play` into RecPlayBehaviour.State.playback and conditionally binds RecPlayBehaviour. SongCore AutoplayCheck and PlaybackCheck call SiraUtil DisableScoreSubmission. These are offline evidence only; F8 equivalence and actual suppression coverage not established.
+
+## TR-0003b validation
+
+Use an isolated offline profile with the usual mod set intact; do not treat as representative performance test. The original assembly-presence rejection was observed in the 20261210-062833-471-40300 run; the revised preflight logs ranking client names and MVIDs instead. Arm play-smoke, launch PCMod with --auto_play. Expect preflight, exact selection, play-requested, GameCore, autoplay-verified, results-verified (matching key, Cleared, siraScoreSubmissionEnabled=False), continue-requested, song-selection-returned, shutdown wait >=30s, completed and exit callback. Failures leave the game open; inspect and exit manually. Do not run in normal online modset until verified. Negative smoke: no flag, mismatched protection provider MVID, failed result, missing state. Ranking client presence is no longer a failure. Verify normal modset protection and F8 timing separately before repeat/benchmark. Compilation/runtime pending.

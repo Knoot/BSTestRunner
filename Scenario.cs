@@ -25,8 +25,17 @@ namespace BSTestRunner
         [JsonProperty("selectSongIndex")]
         public int SelectSongIndex { get; set; }
 
+        [JsonProperty("playTimeoutSeconds")]
+        public int PlayTimeoutSeconds { get; set; } = 600;
+
+        [JsonProperty("shutdownWaitSeconds")]
+        public int ShutdownWaitSeconds { get; set; } = 30;
+
         [JsonIgnore]
-        public bool IsSelection => Name == "select";
+        public bool IsSelection => Name == "select" || IsPlaySmoke;
+
+        [JsonIgnore]
+        public bool IsPlaySmoke => Name == "play-smoke";
 
         public static Scenario Load(string path)
         {
@@ -35,8 +44,8 @@ namespace BSTestRunner
                 throw new InvalidDataException("Scenario exceeds 64 KiB.");
             var scenario = JsonConvert.DeserializeObject<Scenario>(File.ReadAllText(path),
                 new JsonSerializerSettings { MissingMemberHandling = MissingMemberHandling.Error });
-            if (scenario == null || (scenario.Name != "startup" && scenario.Name != "select"))
-                throw new InvalidDataException("Supported scenarios: startup, select.");
+            if (scenario == null || (scenario.Name != "startup" && scenario.Name != "select" && scenario.Name != "play-smoke"))
+                throw new InvalidDataException("Supported scenarios: startup, select, play-smoke.");
             if (scenario.StartupWaitSeconds < 0 || scenario.StartupWaitSeconds > 3600)
                 throw new InvalidDataException("startupWaitSeconds must be between 0 and 3600.");
             if (scenario.MenuTimeoutSeconds < 1 || scenario.MenuTimeoutSeconds > 1800)
@@ -52,11 +61,15 @@ namespace BSTestRunner
                     if (song == null) throw new InvalidDataException("Null song entry.");
                     song.Validate();
                 }
-                if (scenario.QuitOnComplete)
+                if (!scenario.IsPlaySmoke && scenario.QuitOnComplete)
                     throw new InvalidDataException("select must leave the game open for inspection (quitOnComplete=false).");
             }
             else if (scenario.Songs != null || scenario.SelectSongIndex != 0)
                 throw new InvalidDataException("startup does not accept song selection options.");
+            if (scenario.PlayTimeoutSeconds < 1 || scenario.PlayTimeoutSeconds > 3600)
+                throw new InvalidDataException("playTimeoutSeconds must be between 1 and 3600.");
+            if (scenario.ShutdownWaitSeconds < 0 || scenario.ShutdownWaitSeconds > 3600)
+                throw new InvalidDataException("shutdownWaitSeconds must be between 0 and 3600.");
             return scenario;
         }
     }
