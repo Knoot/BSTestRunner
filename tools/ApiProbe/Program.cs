@@ -38,9 +38,11 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "--autoplay")
+            return AutoPlayProbe.Run(args[1], args[2]);
         if (args.Length != 2)
         {
-            Console.Error.WriteLine("Usage: ApiProbe <BeatSaberDir> <report.txt>");
+            Console.Error.WriteLine("Usage: ApiProbe [--autoplay] <BeatSaberDir> <report.txt>");
             return 2;
         }
         try

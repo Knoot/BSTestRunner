@@ -58,3 +58,11 @@ Copy-Item .\examples\benchmark-selection.json "$root\run-once.json"
 Launch PCMod, leave the game untouched until `selection-verified` and `completed` appear or a failure is logged. The game stays open: visually check the selected song, characteristic and difficulty, then quit manually and archive the run folder. No gameplay is required. Startup scenario behavior is unchanged.
 
 See [roadmap](ROADMAP.md) and [validation](docs/VALIDATION.md).
+
+### Offline AutoPlay candidate discovery (TR-0003a)
+
+```powershell
+dotnet run --project .\tools\ApiProbe\ApiProbe.csproj -c Release -- --autoplay 'X:\BSManager\BSInstances\1.40.8' '.\api-report-autoplay-1.40.8.txt'
+```
+
+The offline tool reads managed game and installed plugin metadata/IL, looks for AutoPlay names/strings, F8 input candidates and score-submission-related members. It never loads the inspected DLLs or changes the game. Candidate method IL is bounded; unrelated string literals are omitted. The report is not a guarantee of AutoPlay or leaderboard safety. No change to the runner DLL behavior.

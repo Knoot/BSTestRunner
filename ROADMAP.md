@@ -6,8 +6,9 @@ Goal: reproduce real local gameplay sequences without manual timing, without cou
 | --- | --- | --- |
 | TR-0001 | Build, one-shot config, active MainMenu wait, journal, graceful quit | 1.40.8 startup smoke passed |
 | TR-0002a | Offline API signature report from exact game/SongCore binaries | 1.40.8 report generated; 204 matched types, no errors |
-| TR-0002b | Game API adapter for 1.40.8, wait for actual menu/SongCore readiness, local map hash/characteristic/difficulty resolution and selection-only verification | Pending runtime validation |
-| TR-0003 | Ordinary level launch, confirm built-in AutoPlay, ensure local/non-submitted scores, results screen and next map, repeat and final wait | Planned |
+| TR-0002b | Game API adapter for 1.40.8, wait for actual menu/SongCore readiness, local map hash/characteristic/difficulty resolution and selection-only verification | 1.40.8 first selection smoke passed; later entries resolved but not selected |
+| TR-0003a | Offline AutoPlay/F8 and score-suppression candidate discovery | Pending report |
+| TR-0003b | Ordinary level launch, confirm built-in AutoPlay, ensure local/non-submitted scores, results screen and next map, repeat and final wait | Planned |
 | TR-0004 | PowerShell process supervisor, timeout/crash detection, artifact collection, SHA256 and environment inventory | Planned |
 | TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
 

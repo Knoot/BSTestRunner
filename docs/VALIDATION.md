@@ -28,3 +28,11 @@ Commit `ba4c00b4a4cad045020b9faf8b69039d1d2e67d8`, local `api-report-1.40.8.txt`
 ## TR-0002b selection smoke
 
 Build/stage and arm `examples/benchmark-selection.json`. All three exact local map IDs must resolve with their Standard Hard/Hard/Easy difficulties. Leave the game untouched: first SongCore and the root menu should become ready, then the 30 s wait; Solo opens, selection resolves and `selection-verified` is recorded with the exact first hash, characteristic and difficulty. The game must remain open with With Rob as My Witness / Standard / Hard selected and Play available; do not press Play. Quit manually and share the run archive. A failure leaves the game open and must not be counted as success. Repeat later with index 1 and 2; verify startup smoke still works and disarmed launch creates no run. Negative cases: missing map/difficulty, unsupported MVID, unknown fields and missing SongCore. The segmented-control API is checked at runtime because its signature was not present in the offline report; behavior of its event handlers and actual menu readiness are unverified until the smoke test. No auto-play, game launch or leaderboard behavior implemented in this increment.
+
+## TR-0002b runtime evidence
+
+Commit `e531e104e3386834ecdb2c97381b4a0079328772`, capture `20261210-061511-451-10904-72e7bfeed6d240a0aacb0681f9fbea9e`, game 1.40.8_7379. MainMenu 7309.888 ms, menu and SongCore ready 10529.763 ms, all three requested entries resolved. Startup wait 10534.906–40677.553 ms (30142.646 ms); Solo ready 41725.107 ms; first selection verified 41849.582 ms (Standard Hard, hash 4F184853107FE7069DC712FE55EEA7FD81C7B036). Status completed, exit callback 52256.562 ms. No gameplay or score submission tested. Remaining selection indices and negative cases pending.
+
+## TR-0003a offline discovery
+
+Run `ApiProbe --autoplay` on the local 1.40.8 installation; inspect candidates and their IL, especially the F8 input branch, command-line flag handling, gameplay AutoPlay state and evidence of local/non-submitted scores. Name and IL matches are candidate evidence, not proof of semantics; native input paths and indirect key bindings may be missed. No game execution or score-related changes.
