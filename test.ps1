@@ -9,6 +9,7 @@ param(
     [ValidateRange(1,300)][int]$ExitTimeoutSeconds = 30,
     [string]$PresentMonExe = '',
     [ValidateRange(0,60)][int]$StartupWaitSeconds = 0,
+    [ValidateRange(0,43200)][int]$EnduranceSeconds = 0,
     [switch]$OfflineTestProfile,
     [switch]$StopOnFailure,
     [ValidatePattern('^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{32}$')][string]$RunId
@@ -21,6 +22,15 @@ if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $
     throw 'Game executable or installed BSTestRunner.dll missing. Complete installation before testing.'
 }
 $playback = $Scenario -in @('play-smoke-fast','playlist-smoke','playlist')
+if ($EnduranceSeconds -ne 0) {
+    if ($Scenario -ne 'playlist' -or $EnduranceSeconds -lt 60 -or !$StopOnFailure) {
+        throw 'Endurance requires -Scenario playlist, 60–43200 seconds, and -StopOnFailure.'
+    }
+    # Leave room for initial readiness, the final whole song and normal shutdown.
+    if ($TimeoutSeconds -lt ($EnduranceSeconds + 1200)) {
+        throw 'Endurance requires -TimeoutSeconds at least EnduranceSeconds + 1200.'
+    }
+}
 if ($playback -and !$OfflineTestProfile) {
     throw 'Playback requires an isolated offline test profile. -OfflineTestProfile acknowledges this; it does not block networking.'
 }
@@ -84,8 +94,18 @@ $presentMonVerified = $false
 $presentMonStopMethod = $null
 $presentMonStopExitCode = $null
 $presentMonKilled = $false
+$diskRoots = @()
+$lastDiskCheckAt = 0.0
 function Write-JsonFile($Path, $Value) {
     $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Path -Encoding UTF8
+}
+function Assert-EnduranceDiskSpace([long]$MinimumBytes) {
+    foreach ($diskRoot in $diskRoots) {
+        $drive = [IO.DriveInfo]::new($diskRoot)
+        if (!$drive.IsReady -or $drive.AvailableFreeSpace -lt $MinimumBytes) {
+            throw "Endurance disk-space guard: $diskRoot requires at least $MinimumBytes free bytes."
+        }
+    }
 }
 function Find-Claim {
     if (!$started) { return }
@@ -116,6 +136,11 @@ try {
     # Do not assign $out until creation succeeds: cleanup must not touch an existing run.
     New-Item -ItemType Directory -Path $newOut -ErrorAction Stop | Out-Null
     $out = $newOut
+    if ($EnduranceSeconds -gt 0) {
+        # Check the two volumes containing the raw capture and the copied artifacts.
+        $diskRoots = @(@([IO.Path]::GetPathRoot($game), [IO.Path]::GetPathRoot($out)) | Select-Object -Unique)
+        Assert-EnduranceDiskSpace (5GB)
+    }
     if ($PresentMonExe) {
         $presentMonPath = (Resolve-Path -LiteralPath $PresentMonExe).Path
         if (!(Test-Path -LiteralPath $presentMonPath -PathType Leaf)) { throw 'PresentMon console executable missing.' }
@@ -125,6 +150,8 @@ try {
     $source = Join-Path $PSScriptRoot ("examples\$Scenario.json")
     $config = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json
     if ($config.quitOnComplete -ne $true) { throw 'Supervisor requires quitOnComplete=true.' }
+    if ($config.PSObject.Properties['enduranceSeconds']) { throw 'Use -EnduranceSeconds, not a modified example scenario.' }
+    if ($EnduranceSeconds -gt 0) { $config | Add-Member -NotePropertyName enduranceSeconds -NotePropertyValue $EnduranceSeconds }
     if ($Scenario -eq 'startup' -or $PSBoundParameters.ContainsKey('StartupWaitSeconds')) { $config.startupWaitSeconds = $StartupWaitSeconds }
     $saved = Join-Path $out 'request.json'
     Write-JsonFile $saved $config
@@ -198,6 +225,7 @@ try {
         steamEnvironment = $steamEnvironment
         utc = [DateTime]::UtcNow.ToString('o'); requestedProfilerMode = $Mode; profilerModeFile = $modeFileValue; offlineProfileAcknowledged = [bool]$OfflineTestProfile
         claimTimeoutSeconds = $ClaimTimeoutSeconds; timeoutSeconds = $TimeoutSeconds; exitTimeoutSeconds = $ExitTimeoutSeconds
+        enduranceSeconds = $EnduranceSeconds; enduranceDiskRoots = $diskRoots
         processSampleIntervalMs = 1000; stopOnFailure = [bool]$StopOnFailure; os = [Environment]::OSVersion.VersionString; powerShell = $PSVersionTable.PSVersion.ToString()
     })
     # Stage on the same volume; File.Move refuses to replace an existing request.
@@ -245,6 +273,11 @@ try {
             $result = 'presentmon-failed'; throw "PresentMon exited before game (code $($presentMon.ExitCode))."
         }
         $sampleAt = $clock.Elapsed.TotalMilliseconds
+        if ($EnduranceSeconds -gt 0 -and ($sampleAt - $lastDiskCheckAt) -ge 30000) {
+            $lastDiskCheckAt = $sampleAt
+            try { Assert-EnduranceDiskSpace (2GB) }
+            catch { $result = 'disk-space-failed'; throw }
+        }
         if (($sampleAt - $lastSampleAt) -ge 1000) {
             $lastSampleAt = $sampleAt
             try {
@@ -289,6 +322,18 @@ try {
     $events = @(Get-Content -LiteralPath (Join-Path $run.FullName 'events.jsonl') | ForEach-Object { ConvertFrom-Json -InputObject $_ })
     if (@($events | Where-Object stage -eq 'completed').Count -ne 1 -or @($events | Where-Object stage -eq 'game-exit-callback').Count -ne 1 -or $events[-1].stage -ne 'game-exit-callback') {
         $result = 'incomplete-exit'; throw 'Missing or ambiguous completion/exit journal events.'
+    }
+    if ($EnduranceSeconds -gt 0) {
+        $begins = @($events | Where-Object stage -eq 'endurance-start')
+        $ends = @($events | Where-Object stage -eq 'endurance-complete')
+        $songsStarted = @($events | Where-Object stage -eq 'song-start').Count
+        $songsCompleted = @($events | Where-Object stage -eq 'song-completed').Count
+        $windows = @($events | Where-Object stage -eq 'gameplay-window').Count
+        if ($begins.Count -ne 1 -or $ends.Count -ne 1 -or $songsCompleted -lt 1 -or
+            $songsStarted -ne $songsCompleted -or $windows -ne $songsCompleted -or
+            ($ends[0].elapsedMs - $begins[0].elapsedMs) -lt ($EnduranceSeconds * 1000)) {
+            $result = 'incomplete-endurance'; throw 'Missing endurance duration or verified song evidence.'
+        }
     }
     $result = 'completed'
 } catch {

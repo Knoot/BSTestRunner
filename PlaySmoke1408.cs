@@ -44,9 +44,15 @@ namespace BSTestRunner
             var songs = _scenario.Songs!;
             int start = _scenario.SelectSongIndex;
             int endExclusive = _scenario.IsPlaylist ? songs.Length : start + 1;
-            for (int index = start; index < endExclusive; index++)
+            int completed = 0;
+            int index = start;
+            bool endurance = _scenario.EnduranceSeconds > 0;
+            if (endurance)
+                _journal.Event("endurance-start", "target_seconds=" + _scenario.EnduranceSeconds);
+            double enduranceStart = _journal.ElapsedSeconds;
+            while (true)
             {
-                if (index != start)
+                if (completed != 0)
                 {
                     // Continue must have returned to the current Solo selection, not the root menu.
                     _journal.Event("between-songs-wait-start", "seconds=" + _scenario.BetweenSongsWaitSeconds);
@@ -80,6 +86,21 @@ namespace BSTestRunner
                 finally { (play as IDisposable)?.Dispose(); }
                 play = null!;
                 _journal.Event("song-completed", "index=" + index + "; " + Describe(songs[index]));
+                completed++;
+                if (endurance)
+                {
+                    // Never cut a song short to satisfy the duration target. Stop only after
+                    // its verified result and return to Solo, before selecting another song.
+                    double elapsed = _journal.ElapsedSeconds - enduranceStart;
+                    if (elapsed >= _scenario.EnduranceSeconds)
+                    {
+                        _journal.Event("endurance-complete", "songsCompleted=" + completed +
+                            "; target_seconds=" + _scenario.EnduranceSeconds);
+                        break;
+                    }
+                    index = (index + 1) % songs.Length;
+                }
+                else if (++index >= endExclusive) break;
             }
             _journal.Event("shutdown-wait-start", "seconds=" + _scenario.ShutdownWaitSeconds);
             double end = _journal.ElapsedSeconds + _scenario.ShutdownWaitSeconds;
@@ -90,7 +111,7 @@ namespace BSTestRunner
             }
             if (SceneManager.GetActiveScene().name != "MainMenu") throw new InvalidOperationException("Left MainMenu during shutdown wait.");
             _journal.Event("shutdown-wait-complete");
-            _journal.Finish("completed", "Playback smoke; songsCompleted=" + (endExclusive - start) + "; not a benchmark.");
+            _journal.Finish("completed", (endurance ? "Endurance" : "Playback smoke") + "; songsCompleted=" + completed + "; not a benchmark.");
             if (_scenario.QuitOnComplete) Application.Quit();
         }
 

@@ -43,6 +43,9 @@ namespace BSTestRunner
         [JsonProperty("betweenSongsWaitSeconds")]
         public int BetweenSongsWaitSeconds { get; set; }
 
+        [JsonProperty("enduranceSeconds")]
+        public int EnduranceSeconds { get; set; }
+
         public static Scenario Load(string path)
         {
             // Only a small, explicitly armed local scenario is accepted.
@@ -79,6 +82,9 @@ namespace BSTestRunner
             if (scenario.BetweenSongsWaitSeconds < 0 || scenario.BetweenSongsWaitSeconds > 3600 ||
                 (!scenario.IsPlaylist && scenario.BetweenSongsWaitSeconds != 0))
                 throw new InvalidDataException("betweenSongsWaitSeconds must be 0–3600 and nonzero only for playlist.");
+            if (scenario.EnduranceSeconds != 0 && (!scenario.IsPlaylist || !scenario.QuitOnComplete ||
+                scenario.EnduranceSeconds < 60 || scenario.EnduranceSeconds > 43200))
+                throw new InvalidDataException("enduranceSeconds must be 0 or 60–43200; requires playlist and quitOnComplete=true.");
             return scenario;
         }
     }
