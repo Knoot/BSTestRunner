@@ -30,4 +30,5 @@ Constraints: no gameplay per-frame allocations from the runner where practical; 
 
 - TR-0005d: increase PresentMon circular buffer; reject reported Present/ETW losses in supervisor and offline analyzer. Windows validation pending.
 
-- TR-0006b: version-specific builds and 1.44.1 startup passed. TR-0006c: shared selection-only menu path with separate exact MVID guards and supervised selection smoke; runtime validation pending. Playback remains 1.40.8-only.
+- TR-0006b: version-specific builds and 1.44.1 startup passed. TR-0006c: shared selection-only menu path with separate exact MVID guards and supervised selection smoke; 1.44.1 selection smoke passed.
+- TR-0006d: exact version-specific playback assembly guards, shared native autoplay/results/QPC path. 1.44.1 single-song runtime validation, playlists and 1.40.8 regression tests pending.

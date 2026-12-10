@@ -15,6 +15,7 @@ namespace BSTestRunner
         private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         private const BindingFlags Static = BindingFlags.Public | BindingFlags.Static;
         private readonly Scenario _scenario;
+        private readonly bool _is1441;
         private object? _verifiedSolo;
         private readonly RunJournal _journal;
         private readonly Type _mainFlow, _mainMenu, _solo, _selectionFlow, _nav, _filter, _collection;
@@ -30,7 +31,7 @@ namespace BSTestRunner
             bool is1441 = version == "1.44.1" || version.StartsWith("1.44.1_", StringComparison.Ordinal);
             bool is1408 = version == "1.40.8" || version.StartsWith("1.40.8_", StringComparison.Ordinal);
             if (!is1408 && !is1441) throw new InvalidOperationException("Unsupported selection version: " + version);
-            if (is1441 && scenario.IsPlayback) throw new InvalidOperationException("Playback is not yet supported on 1.44.1.");
+            _is1441 = is1441;
             // The probed menu signatures match; retain a separate exact binary identity set per version.
             var main = ExactAssembly("Main", is1441 ? "e87bc217-74e4-4b9c-ac2f-7be831f50823" : "3ace1df4-b4db-4a17-8cbb-e245b3cb2bd5");
             var data = ExactAssembly("DataModels", is1441 ? "d60bab9d-5ff1-4804-9425-fc466aaa2c8b" : "cc87092e-551a-4a63-8da0-701ba7a2d080");

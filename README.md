@@ -16,7 +16,7 @@ Windows PowerShell with .NET SDK and .NET Framework 4.8 reference assemblies:
 .\build.ps1 -BeatSaberDir 'D:\Games\Beat Saber 1.40.8' -Install
 ```
 
-Only 1.40.8 is supported. Game DLLs are resolved locally, not included in the repository or output. `-Install` stages the built DLL in `IPA\Pending\Plugins`; BSIPA applies it at the next launch. Without `-Install` the script only builds.
+Supported target versions are 1.40.8 and 1.44.1; playback on 1.44.1 is experimental pending runtime validation. Game DLLs are resolved locally, not included in the repository or output. `-Install` stages the built DLL in `IPA\Pending\Plugins`; BSIPA applies it at the next launch. Without `-Install` the script only builds.
 
 ### Arm one startup run
 
@@ -152,8 +152,12 @@ PresentMon uses `--set_circular_buffer_size 65536` (32 times the previous defaul
 
 ## TR-0006b: Beat Saber 1.44.1 startup compatibility
 
-The build embeds a manifest for 1.40.8 or 1.44.1 inferred from the instance directory (custom directories require `-p:BeatSaberVersion` on direct MSBuild invocation). `build.ps1` rebuilds before staging so the shared output is not reused across game versions. On 1.44.1 only the `startup` scenario is enabled; selection and playback remain explicitly rejected until the version-specific adapter is validated. 1.40.8 behavior is unchanged.
+The build embeds a manifest for 1.40.8 or 1.44.1 inferred from the instance directory (custom directories require `-p:BeatSaberVersion` on direct MSBuild invocation). `build.ps1` rebuilds before staging so the shared output is not reused across game versions. Startup on 1.44.1 passed; see the later selection and playback packages below.
 
 ### TR-0006c: selection-only on 1.44.1
 
-The shared menu path uses separate exact MVID sets for 1.40.8 and 1.44.1. Selection on 1.44.1 is pending runtime validation; playback is still explicitly blocked. `SelectCellWithNumber` remains a runtime signature check. `test.ps1 -Scenario select-smoke` selects the exact Twinkle Twinkle map and checks Play readiness, then exits normally without launching the map or appending `--auto_play`. The manual selection example still leaves the menu open.
+The shared menu path uses separate exact MVID sets for 1.40.8 and 1.44.1. Selection on 1.44.1 passed runtime validation; see TR-0006d for playback. `SelectCellWithNumber` remains a runtime signature check. `test.ps1 -Scenario select-smoke` selects the exact Twinkle Twinkle map and checks Play readiness, then exits normally without launching the map or appending `--auto_play`. The manual selection example still leaves the menu open.
+
+### TR-0006d: guarded playback on 1.44.1
+
+The shared playback path selects version-specific exact MVIDs for SongCore, SiraUtil, BGLib.AppFlow and GameplayCore. All four are checked before Play; the existing five selection assembly guards remain. The 1.44.1 API/IL reports show native `--auto_play` playback state, SongCore submission disabling through SiraUtil, compatible results members and native gameplay timing events. Runtime validation is still required: first run `play-smoke-fast` in a network-isolated profile, verify playback, standard Solo map key, non-submittable results and the QPC window; then validate playlists and repeat on 1.40.8. The result check is retrospective, not a network firewall. Do not reconnect a test profile that may have queued automated scores.

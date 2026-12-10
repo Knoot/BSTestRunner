@@ -27,8 +27,10 @@ namespace BSTestRunner
             }
             rankingClients.Sort(StringComparer.Ordinal);
             // Require the exact locally inspected protection providers, not an absent ranking client.
-            _ = ExactAssembly("SongCore", "66371e0c-a174-4410-bec7-a6034e74772f");
-            _ = ExactAssembly("SiraUtil", "d6e0b844-1bfd-494f-afd1-0e9d58e1553d");
+            _ = ExactAssembly("SongCore", _is1441 ? "0f52c16b-1f76-4cce-b2bf-8ecd98103b91" : "66371e0c-a174-4410-bec7-a6034e74772f");
+            _ = ExactAssembly("SiraUtil", _is1441 ? "92247394-d2b1-4bcb-ae81-93e3f821acfb" : "d6e0b844-1bfd-494f-afd1-0e9d58e1553d");
+            _ = ExactAssembly("BGLib.AppFlow", _is1441 ? "03eeeeb2-b56b-4336-b941-20fdad3611f3" : "4f6fb029-28f6-4678-a799-a574c7d0ce84");
+            _ = ExactAssembly("GameplayCore", _is1441 ? "25fd3808-cf66-403c-b7f2-26ad55270864" : "dca50899-aeee-42f7-8a74-f979aab91b2c");
             _journal.Event("play-smoke-preflight", "--auto_play present; ranking clients: " +
                 (rankingClients.Count == 0 ? "none" : string.Join(", ", rankingClients)) +
                 "; native protection expected; network isolation is operator responsibility");
@@ -194,7 +196,7 @@ namespace BSTestRunner
 
         private bool VerifyPlaybackIfReady(SongSpec song)
         {
-            var appFlow = ExactAssembly("BGLib.AppFlow", "4f6fb029-28f6-4678-a799-a574c7d0ce84");
+            var appFlow = ExactAssembly("BGLib.AppFlow", _is1441 ? "03eeeeb2-b56b-4336-b941-20fdad3611f3" : "4f6fb029-28f6-4678-a799-a574c7d0ce84");
             Type scenesType = TypeOf(appFlow, "GameScenesManager");
             Object? manager = null;
             foreach (Object obj in Object.FindObjectsOfType(scenesType))
@@ -244,12 +246,12 @@ namespace BSTestRunner
             _journal.Event("results-key-observed", "actual=" + DescribeKey(resultKey) +
                 "; expected=" + Describe(song) + "; resultPractice=" + resultPractice +
                 "; standardGameplayVerified=" + _standardGameplayVerified);
-            var core = ExactAssembly("GameplayCore", "dca50899-aeee-42f7-8a74-f979aab91b2c");
+            var core = ExactAssembly("GameplayCore", _is1441 ? "25fd3808-cf66-403c-b7f2-26ad55270864" : "dca50899-aeee-42f7-8a74-f979aab91b2c");
             Type completionType = TypeOf(core, "LevelCompletionResults");
             object completion = RequiredField(resultsType, results, "_levelCompletionResults");
             string? endState = Convert.ToString(Field(completionType, completion, "levelEndStateType", Public));
             bool invalidated = (bool)Field(completionType, completion, "invalidated", Public)!;
-            var sira = ExactAssembly("SiraUtil", "d6e0b844-1bfd-494f-afd1-0e9d58e1553d");
+            var sira = ExactAssembly("SiraUtil", _is1441 ? "92247394-d2b1-4bcb-ae81-93e3f821acfb" : "d6e0b844-1bfd-494f-afd1-0e9d58e1553d");
             Type ext = TypeOf(sira, "SiraUtil.Extras.Extensions");
             bool enabled = (bool)Invoke(ext, null, "ScoreSubmissionEnabled", Static, new[] { completionType }, completion)!;
             string? endAction = Convert.ToString(Field(completionType, completion, "levelEndAction", Public));
