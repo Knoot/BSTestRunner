@@ -100,3 +100,11 @@ Absent PID 22988 and Passive PID 20928 completed the same Twinkle Twinkle / Stan
 Download the standalone PresentMon 2.x console binary; confirm its CLI supports the documented --process_id, --qpc_time, --session_name, --timed and termination flags. Use `./test.ps1 -Scenario startup -Mode Absent -GameArguments '--no-yeet fpfc' -PresentMonExe <absolute-console-exe-path>` with ETW permissions. Expect supervisor completed, presentMonVerified true, exit 0, positive row count, raw PID-matched CSV and collector logs, invariant process-metrics.csv. Inspect QPC timeline and swap chains before longer comparisons; startup smoke does not prove full gameplay coverage. PowerShell and PresentMon execution remain unverified in development environment.
 
 First Windows startup smoke: game completed, PID-matched CSV present, collector required named-session cleanup; old supervisor rejected that path without recording its exit codes. Repeat with `-StartupWaitSeconds 5` and inspect `presentMonStopMethod`, `presentMonStopExitCode`, `presentMonExitCode`, `presentMonKilled`, and the stop logs if present. Both natural and clean named-session exit are supported; a killed collector must fail. Do not accept a partial capture as benchmark evidence.
+
+### TR-0004e gameplay evidence
+
+Absent PID 38872, Twinkle Twinkle / Easy, supervisor completed, 15057 PresentMon rows, one PID and swap chain, named-session stop and collector exit codes 0, no forced kill or cleanup errors. Runner GameCore 91.919 s. QPC differences agree with MsBetweenPresents; intervals near GameCore entry/exit include scene transitions. Native result invalidated, SiraUtil submission false. This verifies collection, not exact playback-only boundaries.
+
+## TR-0005a validation
+
+Use the README command for one short Absent/Passive series. Expect two completed child runs, same request/collector/profiler hash and normalized inventory/settings, `series.json` completed with two run IDs, `runs.jsonl` two entries, normal restoration. For two repeats verify AB/BA rotation. Test mismatched comparison inputs and child failure stop the remaining plan; check that a reused RunId cannot overwrite earlier results. No complete settings equivalence, frame-time aggregation or series-wide installation lock. Windows PowerShell execution not verified in development environment.

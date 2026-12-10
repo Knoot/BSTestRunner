@@ -10,7 +10,8 @@ param(
     [string]$PresentMonExe = '',
     [ValidateRange(0,60)][int]$StartupWaitSeconds = 0,
     [switch]$OfflineTestProfile,
-    [switch]$StopOnFailure
+    [switch]$StopOnFailure,
+    [ValidatePattern('^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{32}$')][string]$RunId
 )
 $ErrorActionPreference = 'Stop'
 $game = (Resolve-Path -LiteralPath $BeatSaberDir).Path
@@ -109,9 +110,11 @@ try {
     if ((Test-Path -LiteralPath $pending) -and (Get-ChildItem -LiteralPath $pending -File -Recurse -Force | Select-Object -First 1)) {
         throw 'Pending IPA changes exist; finish applying them before recording an inventory.'
     }
-    $id = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N')
-    $out = Join-Path $PSScriptRoot ("TestResults\$id")
-    New-Item -ItemType Directory -Path $out | Out-Null
+    $id = if ($RunId) { $RunId } else { [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N') }
+    $newOut = Join-Path $PSScriptRoot ("TestResults\$id")
+    # Do not assign $out until creation succeeds: cleanup must not touch an existing run.
+    New-Item -ItemType Directory -Path $newOut -ErrorAction Stop | Out-Null
+    $out = $newOut
     if ($PresentMonExe) {
         $presentMonPath = (Resolve-Path -LiteralPath $PresentMonExe).Path
         if (!(Test-Path -LiteralPath $presentMonPath -PathType Leaf)) { throw 'PresentMon console executable missing.' }

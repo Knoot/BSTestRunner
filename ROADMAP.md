@@ -18,3 +18,5 @@ Goal: reproduce real local gameplay sequences without manual timing, without cou
 | TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
 
 Constraints: no gameplay per-frame allocations from the runner where practical; prefer native events to polling and avoid Harmony where possible; keep the runner identical between baseline and measured tests. BSProfiler must exclude BSTestRunner from callback instrumentation in Full (future BSProfiler change). A scene-load signal does not prove UI/map-library readiness. Use explicit deadlines and fail rather than choosing an unintended level. Do not send automated results to online leaderboards. Do not modify score submission until a reliable local-only test path is verified. Preserve real gameplay path and record actual settings and map identity.
+
+- TR-0005a: sequential explicit-mode series, rotating order, fail-fast comparison of known launch inputs and per-run artifact references. Pending Windows validation and negative tests; precise playback timing and aggregate statistics still separate tasks.
