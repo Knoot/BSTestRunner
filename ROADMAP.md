@@ -23,3 +23,7 @@ Constraints: no gameplay per-frame allocations from the runner where practical; 
 
 - TR-0005a runtime: Absent/Passive one-song series completed 2/2, verified PresentMon and restored installation, known comparison inputs matched. Rotating-order and negative runtime checks remain open.
 - TR-0005b: offline per-song PresentMon metrics, QPC consistency, trimmed-window coverage, descriptive run-level medians. Exact playback timing and complete environment fingerprint remain open.
+
+- TR-0005c: record native level start/finish QPC callbacks and analyze native windows without implicit trimming. TR-0005b analyzer reproduced on Windows. Game-side timing attachment and callback order require a runtime smoke; exact audio boundaries and F8 equivalence remain open.
+
+- TR-0005c correction: use absolute Windows QPC and reject previous unverified native clock origin. Bound detail selection and latch Error; optional explicit startup settling override. Runtime verification pending.

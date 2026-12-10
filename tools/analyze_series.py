@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline, transition-trimmed PresentMon analysis; Python 3.10+, stdlib only."""
+"""Offline, native gameplay-window PresentMon analysis; Python 3.10+, stdlib only."""
 import argparse
 import csv
 import io
@@ -68,7 +68,7 @@ def metrics(values):
                 one_percent_low_fps=1000 / statistics.mean(worst), max_ms=ordered[-1])
 
 
-def analyze_run(source, step, trim):
+def analyze_run(source, step, trim, approximate=False):
     run_id = step['runId']
     require(run_id and '/' not in run_id and '\\' not in run_id and run_id not in ('.', '..'), 'Invalid run ID')
     root = source.series.parent / run_id
@@ -103,6 +103,10 @@ def analyze_run(source, step, trim):
     songs = []
     # Use ordered verified events; require exactly one complete cycle per requested song.
     phases = ('song-start', 'gamecore-active', 'autoplay-verified', 'gameplay-returned-to-menu', 'results-verified', 'song-completed')
+    if not approximate:
+        phases = phases[:4] + ('gameplay-window',) + phases[4:]
+    else:
+        require(not any(e['stage'] == 'gameplay-window' for e in events), 'Native timing available; use native analysis')
     relevant = [e for e in events if e['stage'] in phases]
     specs = scenario['songs']
     require(len(relevant) == len(specs)*len(phases), 'Unexpected song event count')
@@ -113,12 +117,26 @@ def analyze_run(source, step, trim):
         elapsed = [float(e['elapsedMs']) for e in cycle]
         require(all(b >= a for a,b in zip(times,times[1:])) and all(b >= a for a,b in zip(elapsed,elapsed[1:])), 'Nonmonotonic journal')
         require(abs((times[-1]-times[0])/freq - (elapsed[-1]-elapsed[0])/1000) <= .1, 'Journal UTC/elapsed clock mismatch')
-        for event in (cycle[0], cycle[1], cycle[4], cycle[5]):
+        by_stage = dict(zip(phases, cycle))
+        identified = [by_stage[k] for k in ('song-start', 'gamecore-active', 'results-verified', 'song-completed')]
+        if not approximate:
+            identified.append(by_stage['gameplay-window'])
+        for event in identified:
             require(f"hash={spec['hash']}".lower() in event['detail'].lower()
                     and f"characteristic={spec['characteristic']}" in event['detail']
                     and f"difficulty={spec['difficulty']}" in event['detail'], 'Song identity mismatch')
-        require('siraScoreSubmissionEnabled=False' in cycle[4]['detail'], 'Submission guard not verified')
-        lo, hi = times[2] + trim*freq, times[3] - trim*freq
+        require('siraScoreSubmissionEnabled=False' in by_stage['results-verified']['detail'], 'Submission guard not verified')
+        if approximate:
+            lo, hi = times[2], times[3]
+        else:
+            event = by_stage['gameplay-window']
+            require(event['scene'] == 'MainMenu' and type(event['qpcFrequency']) is int and event['qpcFrequency'] == freq, 'Native QPC frequency/scene mismatch')
+            require(event.get('qpcSource') == 'Windows QueryPerformanceCounter', 'Native QPC source unverified; Mono Stopwatch ticks cannot be aligned to PresentMon')
+            lo, hi = event['qpcStart'], event['qpcEnd']
+            require(type(lo) is int and type(hi) is int and 0 < lo < hi, 'Invalid native QPC window')
+            # UTC is used only as a coarse sanity check, not to derive either bound.
+            require(times[1] - freq*.5 <= lo < hi <= times[3] + freq*.5, 'Native window outside GameCore')
+        lo, hi = lo + trim*freq, hi - trim*freq
         require(qpcs[0] <= lo < hi <= qpcs[-1], 'Analysis window not covered')
         # Include only intervals whose BOTH endpoints lie inside the window.
         values = [v for prev, q, v in zip(qpcs, qpcs[1:], intervals[1:]) if prev >= lo and q <= hi]
@@ -130,7 +148,7 @@ def analyze_run(source, step, trim):
                 presentmon_rows=len(rows), swap_chain=next(iter(chains)), songs=songs)
 
 
-def analyze(source, trim):
+def analyze(source, trim, approximate=False):
     manifest = source.json(source.series / 'series.json')
     plan = manifest['plan']
     require(manifest['schema'] == 1 and manifest['status'] == 'completed' and manifest['completed'] == len(plan) > 0, 'Series incomplete')
@@ -138,7 +156,7 @@ def analyze(source, trim):
     keys = ('runId', 'mode', 'repeat', 'position')
     require([tuple(x[k] for k in keys) for x in accepted] == [tuple(x[k] for k in keys) for x in plan], 'Accepted runs differ from plan')
     require(len({x['runId'] for x in plan}) == len(plan), 'Duplicate runs')
-    runs = [analyze_run(source, step, trim) for step in plan]
+    runs = [analyze_run(source, step, trim, approximate) for step in plan]
     identities = lambda r: [(s['hash'],s['characteristic'],s['difficulty']) for s in r['songs']]
     require(all(identities(r) == identities(runs[0]) for r in runs), 'Song order mismatch')
     summary = []
@@ -150,24 +168,27 @@ def analyze(source, trim):
             summary.append(dict(mode=mode, song_index=index, runs=len(samples),
                 median_of_run_metrics={key:statistics.median(s[key] for s in samples) for key in
                 ('mean_fps','p50_ms','p95_ms','p99_ms','p999_ms','one_percent_low_fps','max_ms')}))
-    return dict(schema=1, window='autoplay-verified to gameplay-returned-to-menu, trimmed on both sides; approximate',
+    return dict(schema=2, window=('autoplay-verified to gameplay-returned-to-menu; approximate' if approximate else
+                                  'levelDidStartEvent to levelFinishedEvent; direct QPC, native gameplay lifecycle, not audio sample boundaries'),
                 trim_seconds=trim, notes=['Present intervals, not display FPS', 'No outlier removal',
                 'Series comparison inputs trusted from supervisor; not a complete environment equivalence check',
-                'QPC/UTC anchor assumes stable system clock', 'Run-level medians are descriptive, not significance tests'],
+                ('QPC/UTC anchor assumes stable system clock' if approximate else 'Native bounds use direct QPC; UTC anchor used only for coarse sanity checks'), 'Run-level medians are descriptive, not significance tests'],
                 runs=runs, summary=summary)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('series', type=Path, help='Series directory or ZIP containing series and sibling runs')
-    parser.add_argument('--trim-seconds', type=float, default=2)
+    parser.add_argument('--approximate', action='store_true', help='Analyze legacy archives without native timing markers')
+    parser.add_argument('--trim-seconds', type=float, default=None, help='Margin per side (default 0 native, 2 legacy)')
     parser.add_argument('--output', type=Path, help='New JSON report path; default stdout')
     args = parser.parse_args()
     source = None
     try:
-        require(math.isfinite(args.trim_seconds) and args.trim_seconds >= 0, 'Invalid trim')
+        trim = args.trim_seconds if args.trim_seconds is not None else (2 if args.approximate else 0)
+        require(math.isfinite(trim) and trim >= 0, 'Invalid trim')
         source = Artifacts(args.series)
-        report = json.dumps(analyze(source, args.trim_seconds), indent=2, allow_nan=False)
+        report = json.dumps(analyze(source, trim, args.approximate), indent=2, allow_nan=False)
         if args.output:
             with args.output.open('x', encoding='utf-8') as output:
                 output.write(report + '\n')

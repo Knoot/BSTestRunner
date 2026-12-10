@@ -136,53 +136,56 @@ namespace BSTestRunner
                 CheckMenu(deadline, "requested level to appear in list"); EnsureSolo(main, solo); yield return _poll;
             }
             EnsureSolo(main, solo);
+            using var contentGuard = new SelectionContentGuard(_detailController, detailController);
+            double selectionDeadline = Math.Min(Deadline(), _journal.ElapsedSeconds + 10);
             Invoke(_collection, collection, "SelectLevel", Public, new[] { _level }, level);
             _journal.Event("song-selection-requested", Describe(song));
-            deadline = Deadline();
+            deadline = selectionDeadline;
             while (!ReadyView(detailController) || !SameLevel(Prop(_detailController, detailController, "beatmapLevel"), level))
             {
-                CheckMenu(deadline, "level detail selection"); EnsureSolo(main, solo); yield return _poll;
+                contentGuard.Check(); CheckMenu(deadline, "level detail selection"); EnsureSolo(main, solo); yield return _poll;
             }
             // UI controllers are populated asynchronously. Wait for the actual requested option to be available.
             object charController = RequiredField(_detail, detail, "_beatmapCharacteristicSegmentedControlController");
             object diffController = RequiredField(_detail, detail, "_beatmapDifficultySegmentedControlController");
             if (CharacteristicName(Prop(_characteristicController, charController, "selectedBeatmapCharacteristic")) != song.Characteristic)
             {
-                deadline = Deadline();
+                deadline = selectionDeadline;
                 int idx;
                 while ((idx = IndexOf(Field(_characteristicController, charController, "_currentlyAvailableBeatmapCharacteristics"), x => CharacteristicName(x) == song.Characteristic)) < 0)
                 {
-                    CheckMenu(deadline, "characteristic option"); EnsureSolo(main, solo); yield return _poll;
+                    contentGuard.Check(); CheckMenu(deadline, "characteristic option"); EnsureSolo(main, solo); yield return _poll;
                 }
                 SelectSegment(_characteristicController, charController, "_segmentedControl", "HandleBeatmapCharacteristicSegmentedControlDidSelectCell", idx,
                     () => CharacteristicName(Prop(_characteristicController, charController, "selectedBeatmapCharacteristic")) == song.Characteristic);
                 _journal.Event("characteristic-selection-requested", song.Characteristic);
             }
-            deadline = Deadline();
+            deadline = selectionDeadline;
             while (CharacteristicName(Prop(_characteristicController, charController, "selectedBeatmapCharacteristic")) != song.Characteristic)
             {
-                CheckMenu(deadline, "selected characteristic"); EnsureSolo(main, solo); yield return _poll;
+                contentGuard.Check(); CheckMenu(deadline, "selected characteristic"); EnsureSolo(main, solo); yield return _poll;
             }
             if (Convert.ToString(Prop(_difficultyController, diffController, "selectedDifficulty")) != song.Difficulty)
             {
-                deadline = Deadline();
+                deadline = selectionDeadline;
                 int idx;
                 while ((idx = IndexOf(Field(_difficultyController, diffController, "_difficulties"), x => Convert.ToString(x) == song.Difficulty)) < 0)
                 {
-                    CheckMenu(deadline, "difficulty option"); EnsureSolo(main, solo); yield return _poll;
+                    contentGuard.Check(); CheckMenu(deadline, "difficulty option"); EnsureSolo(main, solo); yield return _poll;
                 }
                 SelectSegment(_difficultyController, diffController, "_difficultySegmentedControl", "HandleDifficultySegmentedControlDidSelectCell", idx,
                     () => Convert.ToString(Prop(_difficultyController, diffController, "selectedDifficulty")) == song.Difficulty);
                 _journal.Event("difficulty-selection-requested", song.Difficulty);
             }
-            deadline = Deadline();
+            deadline = selectionDeadline;
             // Verify both detail and navigation keys, and wait for Play readiness.
             while (!ReadyView(detailController) || !KeyMatches(Prop(_detail, detail, "beatmapKey"), song) ||
                    !KeyMatches(Prop(_nav, nav, "beatmapKey"), song) || !PlayReady(detail))
             {
-                CheckMenu(deadline, "matching ready beatmap key"); EnsureSolo(main, solo); yield return _poll;
+                contentGuard.Check(); CheckMenu(deadline, "matching ready beatmap key"); EnsureSolo(main, solo); yield return _poll;
             }
             EnsureSolo(main, solo);
+            contentGuard.Check();
             _journal.Event("selection-verified", "index=" + index + "; " + Describe(song));
             if (_scenario.IsPlayback) _verifiedSolo = solo;
             else _journal.Finish("completed", "Selection only; Play was not pressed.");

@@ -26,6 +26,29 @@ namespace BSTestRunner
                 scene = SceneManager.GetActiveScene().name,
                 detail
             };
+            Append(entry, stage, detail);
+        }
+
+        // Called after returning to MainMenu, not from the timing callbacks.
+        public void GameplayWindow(string detail, long start, long end, long frequency)
+        {
+            const string stage = "gameplay-window";
+            Append(new
+            {
+                utc = DateTime.UtcNow.ToString("O"),
+                elapsedMs = _clock.Elapsed.TotalMilliseconds,
+                stage,
+                scene = SceneManager.GetActiveScene().name,
+                detail,
+                qpcStart = start,
+                qpcEnd = end,
+                qpcFrequency = frequency,
+                qpcSource = "Windows QueryPerformanceCounter"
+            }, stage, detail);
+        }
+
+        private void Append(object entry, string stage, string detail)
+        {
             // Synchronous but only at coarse test phase boundaries, never per frame.
             File.AppendAllText(Path.Combine(_directory, "events.jsonl"),
                 JsonConvert.SerializeObject(entry) + "\n", new UTF8Encoding(false));

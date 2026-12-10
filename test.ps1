@@ -124,7 +124,7 @@ try {
     $source = Join-Path $PSScriptRoot ("examples\$Scenario.json")
     $config = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json
     if ($config.quitOnComplete -ne $true) { throw 'Supervisor requires quitOnComplete=true.' }
-    if ($Scenario -eq 'startup') { $config.startupWaitSeconds = $StartupWaitSeconds }
+    if ($Scenario -eq 'startup' -or $PSBoundParameters.ContainsKey('StartupWaitSeconds')) { $config.startupWaitSeconds = $StartupWaitSeconds }
     $saved = Join-Path $out 'request.json'
     Write-JsonFile $saved $config
     $requestHash = (Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash

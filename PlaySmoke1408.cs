@@ -102,22 +102,36 @@ namespace BSTestRunner
                 yield return _poll;
             }
             _journal.Event("gamecore-active", Describe(song));
-            deadline = Deadline();
-            while (!VerifyPlaybackIfReady(song))
+            // Subscribe before the intro ends; a late attachment is a failed test,
+            // not an excuse to substitute a guessed start timestamp.
+            using (var timing = new GameplayTiming1408(_mainFlow.Assembly, _journal))
             {
-                if (SceneManager.GetActiveScene().name != "GameCore") throw new InvalidOperationException("Left GameCore before playback verification.");
-                if (_journal.ElapsedSeconds >= deadline) throw new TimeoutException("Gameplay transition did not finish.");
-                yield return _poll;
+                deadline = Deadline();
+                while (!timing.TryAttach())
+                {
+                    if (SceneManager.GetActiveScene().name != "GameCore" || _journal.ElapsedSeconds >= deadline)
+                        throw new InvalidOperationException("Could not attach gameplay timing before level start.");
+                    yield return _poll;
+                }
+                deadline = Deadline();
+                while (!VerifyPlaybackIfReady(song))
+                {
+                    if (SceneManager.GetActiveScene().name != "GameCore") throw new InvalidOperationException("Left GameCore before playback verification.");
+                    if (_journal.ElapsedSeconds >= deadline) throw new TimeoutException("Gameplay transition did not finish.");
+                    yield return _poll;
+                }
+                _journal.Event("autoplay-verified", "RecPlayBehaviour.State.playback=true; recording=false");
+                // Only the existing coarse scene poll during play. Native timing callbacks
+                // record ticks in memory; no reflection, logging or I/O in the callbacks.
+                deadline = _journal.ElapsedSeconds + _scenario.PlayTimeoutSeconds;
+                while (SceneManager.GetActiveScene().name != "MainMenu")
+                {
+                    if (_journal.ElapsedSeconds >= deadline) throw new TimeoutException("Gameplay did not return to MainMenu.");
+                    yield return _poll;
+                }
+                _journal.Event("gameplay-returned-to-menu");
+                timing.WriteVerifiedWindow(Describe(song));
             }
-            _journal.Event("autoplay-verified", "RecPlayBehaviour.State.playback=true; recording=false");
-            // During the song only poll scene identity, not gameplay controllers or object graphs.
-            deadline = _journal.ElapsedSeconds + _scenario.PlayTimeoutSeconds;
-            while (SceneManager.GetActiveScene().name != "MainMenu")
-            {
-                if (_journal.ElapsedSeconds >= deadline) throw new TimeoutException("Gameplay did not return to MainMenu.");
-                yield return _poll;
-            }
-            _journal.Event("gameplay-returned-to-menu");
             deadline = Deadline();
             while (!VerifyResultsAndContinueIfReady(song))
             {

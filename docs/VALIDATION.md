@@ -116,3 +116,10 @@ Series 20261210-074837-307 completed 2/2 (Absent PID 15452, Passive PID 31064), 
 ## TR-0005b validation
 
 Run the offline analyzer against the completed series ZIP or directory. With default 2 s trim, expect 14415 and 14426 intervals, mean Present FPS 164.5303 and 164.5411, P99 6.946284 and 6.99635 ms (Absent and Passive respectively). Approximate windows ~87.6 s; coverage above 99.98%. Verify refusal for mismatched PID and incomplete series, and existing output path. Multi-song and repeated-mode runtime data not yet tested. No game changes.
+
+
+## TR-0005c validation
+
+Build/install, run `series.ps1 -Modes Absent,Passive -Repeats 1 -Scenario play-smoke-fast -PresentMonExe <path> -OfflineTestProfile`, and analyze with no flags. Each song must have `gameplay-timing-armed` in GameCore, exactly one `gameplay-window` after returning to MainMenu, same song identity and positive ordered QPC ticks with matching PresentMon frequency. Expect normal results verification and process exit. Inspect native coverage and outliers (do not silently trim). If timing attachment is late or an event is missing, playback fails rather than generating a guessed interval. The old archive must reproduce TR-0005b numbers with `--approximate` and be rejected in native mode. Synthetic timing records test parsing only; actual native timing requires Windows execution.
+
+TR-0005c correction: archive series-20261210-082258-686-c7e556dc666a48768ca50c7fdf0f7412 completed both runs, but Passive needed manual reselection after an AccSaber leaderboard exception; do not benchmark this series. Both native lifecycle event pairs arrived, but Mono Stopwatch ticks did not share PresentMon absolute QPC origin. Repeat with the corrected runner, no input, optional identical 5 s startup wait; require native analyzer success and Windows QueryPerformanceCounter marker. An Error event during selection must fail if delivered; otherwise the 10 s deadline bounds waits. This is not a general manual-input detector.

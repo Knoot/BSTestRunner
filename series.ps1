@@ -5,6 +5,7 @@ param(
     [ValidateSet('Absent','Disabled','Passive','Memory','Targeted','Full')][string[]]$Modes = @('Absent','Passive'),
     [ValidateRange(1,30)][int]$Repeats = 1,
     [ValidateRange(0,600)][int]$CooldownSeconds = 0,
+    [ValidateRange(0,60)][int]$StartupWaitSeconds,
     [string]$GameArguments = '--no-yeet fpfc',
     [Parameter(Mandatory=$true)][string]$PresentMonExe,
     [ValidateRange(1,86400)][int]$TimeoutSeconds = 900,
@@ -35,6 +36,7 @@ $manifest = [ordered]@{
     schema = 1; status = 'running'; startedUtc = [DateTime]::UtcNow.ToString('o'); endedUtc = $null
     game = $game; scenario = $Scenario; modes = @($Modes); repeats = $Repeats; cooldownSeconds = $CooldownSeconds
     gameArguments = $GameArguments; presentMonExe = $collector; offlineProfileAcknowledged = $true
+    startupWaitSecondsOverride = $(if ($PSBoundParameters.ContainsKey('StartupWaitSeconds')) { $StartupWaitSeconds } else { $null })
     plan = $plan; completed = 0; failure = $null
 }
 $manifestPath = Join-Path $seriesOut 'series.json'
@@ -51,6 +53,7 @@ try {
         }
         # The supervisor owns the installation lock and all restoration. Failure
         # propagates, so no later run can start after a failed cleanup.
+        if ($PSBoundParameters.ContainsKey('StartupWaitSeconds')) { $argsForRun.StartupWaitSeconds = $StartupWaitSeconds }
         & (Join-Path $PSScriptRoot 'test.ps1') @argsForRun
         $s = Read-SeriesJson (Join-Path $runPath 'supervisor.json')
         $l = Read-SeriesJson (Join-Path $runPath 'launch.json')
