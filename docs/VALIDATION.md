@@ -66,3 +66,11 @@ With game closed and installed runner current (no pending IPA files), use `test.
 ### TR-0004a Steam launch evidence
 
 Run `20261210-071214-798-fa5490b9723e40618ca429a3ea61b312`, direct launch with `--no-yeet fpfc` and manually supplied Steam environment (three IDs set to 620980). Supervisor completed, PID 31180, processExited true, exitCode 0, elapsed 26.325838 s, no cleanup errors. Runner completed at 7629.5404 ms and game-exit-callback at 9822.1735 ms. BSProfiler remained in Targeted mode with 204 callback hooks and no installation errors. This establishes the startup path, not playback or F8 equivalence. Retest with the script-provided overrides in a fresh PowerShell session, without manually setting the IDs; verify `launch.json` steamEnvironment and the same completion conditions. The script change itself has not yet been executed on Windows.
+
+### TR-0004a control evidence
+
+Run `20261210-071446-423-a23f9a11fb314525ac0d7fef423a2917`: script-provided three Steam IDs recorded in launch.json; startup completed, PID 18328, exit code 0, elapsed 26.3374359 s, no cleanup errors. Runner MainMenu at 7382.8798 ms, completed at 7383.6551 ms, exit callback at 9634.7339 ms. Targeted capture ID in log `20261210-071501-18328`, 204 hooks, zero failed. No capture collected by this revision.
+
+## TR-0004b validation
+
+First run startup with explicit Passive; expect completed runner/process/writer, a new PID-matched capture in profiler/, effective mode Passive and restored original mode bytes. Repeat with Disabled; expect no capture and explicit Disabled log evidence, restored prior mode. No songs or intentional waits. Check profiler-settings.json and launch.json, original file presence/hash before and after, and that old captures are not copied. Missing/corrupt capture, mismatched mode, unconfirmed writer records and restore conflicts must not count as successful explicit runs. Current is observational and does not require a capture. Further validation: Targeted (existing allowlist), Memory, Full, failure cleanup, absent-DLL baseline, complete settings inventory and repeatability. PowerShell execution unverified in development environment.

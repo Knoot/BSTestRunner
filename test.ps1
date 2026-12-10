@@ -3,6 +3,7 @@ param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
     [ValidateSet('startup','playlist-smoke','playlist')][string]$Scenario = 'startup',
     [string]$GameArguments = '',
+    [ValidateSet('Current','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
     [ValidateRange(1,86400)][int]$TimeoutSeconds = 900,
     [ValidateRange(1,300)][int]$ExitTimeoutSeconds = 30,
@@ -46,6 +47,18 @@ $started = $false
 $logBefore = @{}
 $clock = [System.Diagnostics.Stopwatch]::new()
 $exitCode = $null
+$profilerRoot = Join-Path $game 'UserData\BSProfiler'
+$modePath = Join-Path $profilerRoot 'mode.txt'
+$profilerDll = Join-Path $game 'Plugins\BSProfiler.dll'
+$profilerBefore = @{}
+$profilerChanged = $false
+$modeExisted = $false
+$modeOriginal = $null
+$modeWrittenHash = $null
+$captureId = $null
+$captureMode = $null
+$captureWriterStatus = $null
+$profilerModeRestored = $null
 $cleanupErrors = New-Object 'System.Collections.Generic.List[string]'
 function Write-JsonFile($Path, $Value) {
     $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Path -Encoding UTF8
@@ -99,12 +112,45 @@ try {
     $files | Sort-Object FullName | ForEach-Object {
         [pscustomobject]@{ path = $_.FullName.Substring($game.TrimEnd('\').Length + 1); bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
     } | Export-Csv -LiteralPath (Join-Path $out 'inventory.csv') -NoTypeInformation -Encoding UTF8
-    $modePath = Join-Path $game 'UserData\BSProfiler\mode.txt'
-    $mode = if (Test-Path -LiteralPath $modePath -PathType Leaf) { (Get-Content -LiteralPath $modePath -Raw).Trim() } else { $null }
+    $profilerPresent = Test-Path -LiteralPath $profilerDll -PathType Leaf
+    if ($Mode -ne 'Current' -and !$profilerPresent) { throw 'Explicit profiler mode requires installed BSProfiler.dll.' }
+    if (Test-Path -LiteralPath $profilerRoot) {
+        Get-ChildItem -LiteralPath $profilerRoot -Directory | ForEach-Object { $profilerBefore[$_.Name] = $true }
+    }
+    if ($Mode -ne 'Current') {
+        if (Test-Path -LiteralPath (Join-Path $profilerRoot 'memory-snapshot.request')) { throw 'Pending profiler snapshot request; inspect it before testing.' }
+        if ($Mode -eq 'Targeted') {
+            $allowlist = Join-Path $profilerRoot 'callback-assemblies.txt'
+            if (!(Test-Path -LiteralPath $allowlist -PathType Leaf) -or !(@(Get-Content -LiteralPath $allowlist | Where-Object { $_.Trim() -and !$_.Trim().StartsWith('#') }).Count)) {
+                throw 'Targeted mode requires a nonempty callback-assemblies.txt.'
+            }
+        }
+        New-Item -ItemType Directory -Path $profilerRoot -Force | Out-Null
+        $modeExisted = Test-Path -LiteralPath $modePath -PathType Leaf
+        if ($modeExisted) {
+            $modeOriginal = [IO.File]::ReadAllBytes($modePath)
+            [IO.File]::WriteAllBytes((Join-Path $out 'profiler-mode.original'), $modeOriginal)
+        }
+        [IO.File]::WriteAllText($modePath, ($Mode + "`r`n"), [Text.Encoding]::ASCII)
+        $profilerChanged = $true
+        $modeWrittenHash = (Get-FileHash -LiteralPath $modePath -Algorithm SHA256).Hash
+    }
+    $modeFileValue = if (Test-Path -LiteralPath $modePath -PathType Leaf) { (Get-Content -LiteralPath $modePath -Raw).Trim() } else { $null }
+    $profilerSettings = @(
+        foreach ($name in @('mode.txt','full-callbacks.enabled','callback-assemblies.txt','targeted-memory.enabled','targeted-retention.enabled','memory-snapshot.request')) {
+            $path = Join-Path $profilerRoot $name
+            $exists = Test-Path -LiteralPath $path -PathType Leaf
+            [pscustomobject]@{ name = $name; present = $exists; sha256 = $(if ($exists) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash } else { $null }) }
+        }
+    )
+    Write-JsonFile (Join-Path $out 'profiler-settings.json') ([ordered]@{ requestedMode = $Mode; installed = $profilerPresent; files = $profilerSettings })
+    if (Test-Path -LiteralPath (Join-Path $profilerRoot 'callback-assemblies.txt') -PathType Leaf) {
+        Copy-Item -LiteralPath (Join-Path $profilerRoot 'callback-assemblies.txt') -Destination (Join-Path $out 'callback-assemblies.txt')
+    }
     Write-JsonFile (Join-Path $out 'launch.json') ([ordered]@{
         game = $game; scenario = $Scenario; arguments = $arguments; requestSha256 = $requestHash
         steamEnvironment = $steamEnvironment
-        utc = [DateTime]::UtcNow.ToString('o'); profilerModeFile = $mode; offlineProfileAcknowledged = [bool]$OfflineTestProfile
+        utc = [DateTime]::UtcNow.ToString('o'); requestedProfilerMode = $Mode; profilerModeFile = $modeFileValue; offlineProfileAcknowledged = [bool]$OfflineTestProfile
         claimTimeoutSeconds = $ClaimTimeoutSeconds; timeoutSeconds = $TimeoutSeconds; exitTimeoutSeconds = $ExitTimeoutSeconds
         stopOnFailure = [bool]$StopOnFailure; os = [Environment]::OSVersion.VersionString; powerShell = $PSVersionTable.PSVersion.ToString()
     })
@@ -190,12 +236,52 @@ try {
                 if (!(Get-ChildItem -LiteralPath $logOut -File | Select-Object -First 1)) { $cleanupErrors.Add('No new or changed game log found.') }
             } elseif ($started) { $cleanupErrors.Add('Game Logs directory missing.') }
         } catch { $cleanupErrors.Add("Game log copy: $($_.Exception.Message)") }
+        try {
+            if ($started -and $process.HasExited) {
+                $captures = @()
+                if (Test-Path -LiteralPath $profilerRoot) {
+                    $captures = @(Get-ChildItem -LiteralPath $profilerRoot -Directory | Where-Object {
+                        $_.Name -match ('^\d{8}-\d{6}-' + $process.Id + '$') -and !$profilerBefore.ContainsKey($_.Name)
+                    })
+                }
+                if ($captures.Count -gt 1) { throw 'Multiple new profiler captures for launched PID.' }
+                if ($captures.Count -eq 1) {
+                    $captureId = $captures[0].Name
+                    $captureOut = Join-Path $out 'profiler'
+                    Copy-Item -LiteralPath $captures[0].FullName -Destination $captureOut -Recurse
+                    $session = Get-Content -LiteralPath (Join-Path $captureOut 'session.txt') -Raw
+                    if ($session -match '(?m)^Profiling mode: ([A-Za-z]+)\s*$') { $captureMode = $Matches[1] } else { throw 'Capture session has no profiling mode.' }
+                    $writer = Get-Content -LiteralPath (Join-Path $captureOut 'writer-status.txt') -Raw
+                    if ($writer -match '(?m)^status=([^\r\n]+)') { $captureWriterStatus = $Matches[1].Trim() }
+                    if ($result -eq 'completed') {
+                        if ($Mode -eq 'Disabled' -or ($Mode -ne 'Current' -and $captureMode -ne $Mode)) { throw 'Capture mode does not match requested mode.' }
+                        if ($captureWriterStatus -ne 'completed' -or $writer -notmatch '(?m)^accepted_unconfirmed=0\s*$' -or $writer -notmatch '(?m)^abandoned_queued=0\s*$') { throw 'Profiler writer did not confirm all accepted records.' }
+                        if (!(Test-Path -LiteralPath (Join-Path $captureOut 'frames.csv') -PathType Leaf)) { throw 'Profiler frames.csv missing.' }
+                    }
+                } elseif ($result -eq 'completed' -and $Mode -ne 'Current') {
+                    if ($Mode -ne 'Disabled') { throw 'No new profiler capture for launched PID.' }
+                    $disabledLogs = @(Get-ChildItem -LiteralPath (Join-Path $out 'Logs') -File -Filter '*.log' | Select-String -Pattern '\| BSProfiler\] BSProfiler mode: Disabled \(mode.txt\)')
+                    if (!$disabledLogs.Count) { throw 'Disabled mode not confirmed by game log.' }
+                    $captureMode = 'Disabled'
+                }
+            }
+        } catch { $cleanupErrors.Add("Profiler artifact verification: $($_.Exception.Message)") }
+        if ($profilerChanged) {
+            try {
+                # Restore only our own bytes; never overwrite concurrent edits.
+                if (!(Test-Path -LiteralPath $modePath -PathType Leaf) -or (Get-FileHash -LiteralPath $modePath -Algorithm SHA256).Hash -ne $modeWrittenHash) { throw 'mode.txt changed externally; left untouched.' }
+                if ($modeExisted) { [IO.File]::WriteAllBytes($modePath, $modeOriginal) }
+                else { Remove-Item -LiteralPath $modePath }
+                $profilerModeRestored = $true
+            } catch { $profilerModeRestored = $false; $cleanupErrors.Add("Profiler mode restore: $($_.Exception.Message)") }
+        }
         if ($result -eq 'completed' -and $cleanupErrors.Count -ne 0) { $result = 'artifact-failed' }
         $exited = $started -and $process.HasExited
         try {
             Write-JsonFile (Join-Path $out 'supervisor.json') ([ordered]@{
                 status = $result; reason = $reason; pid = $(if ($started) { $process.Id } else { $null }); processExited = $exited
                 exitCode = $exitCode; elapsedSeconds = $clock.Elapsed.TotalSeconds; runnerId = $(if ($null -ne $run) { $run.Name } else { $null })
+                profilerCaptureId = $captureId; effectiveProfilerMode = $captureMode; profilerWriterStatus = $captureWriterStatus; profilerModeRestored = $profilerModeRestored
                 artifactsMayBePartial = ($result -ne 'completed'); cleanupErrors = @($cleanupErrors.ToArray())
             })
             Write-Host "Supervisor: $result; artifacts: $out"

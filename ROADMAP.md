@@ -10,8 +10,8 @@ Goal: reproduce real local gameplay sequences without manual timing, without cou
 | TR-0003a | Offline AutoPlay/F8 and score-suppression candidate discovery | Report generated; 304 DLLs, no errors |
 | TR-0003b | Single-song launch with --auto_play (initial offline validation, normal mod set), verify playback and non-submittable cleared results, Continue, final wait and exit | 1.40.8 single-song smoke passed |
 | TR-0003c | Playlist in order, reselect after Continue, compare F8 path and verify submission protection | Two-song playlist smoke passed; F8 equivalence open |
-| TR-0004a | External PowerShell supervisor: one-shot launch, PID-bound journal, timeouts, game logs and pre-launch binary inventory | Windows validation pending |
-| TR-0004b | BSProfiler capture correlation, mode orchestration and settings inventory | Planned |
+| TR-0004a | External PowerShell supervisor: one-shot launch, PID-bound journal, timeouts, game logs and pre-launch binary inventory | Windows startup control passed |
+| TR-0004b | BSProfiler capture correlation, mode orchestration and initial profiler settings inventory | Windows validation pending |
 | TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
 
 Constraints: no gameplay per-frame allocations from the runner where practical; prefer native events to polling and avoid Harmony where possible; keep the runner identical between baseline and measured tests. BSProfiler must exclude BSTestRunner from callback instrumentation in Full (future BSProfiler change). A scene-load signal does not prove UI/map-library readiness. Use explicit deadlines and fail rather than choosing an unintended level. Do not send automated results to online leaderboards. Do not modify score submission until a reliable local-only test path is verified. Preserve real gameplay path and record actual settings and map identity.
