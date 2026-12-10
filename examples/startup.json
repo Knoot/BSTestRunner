@@ -1,0 +1,6 @@
+{
+  "scenario": "startup",
+  "startupWaitSeconds": 30,
+  "menuTimeoutSeconds": 180,
+  "quitOnComplete": true
+}

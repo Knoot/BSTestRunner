@@ -1,0 +1,13 @@
+# Roadmap
+
+Goal: reproduce real local gameplay sequences without manual timing, without coupling the runner to BSProfiler.
+
+| Step | Scope | State |
+| --- | --- | --- |
+| TR-0001 | Build, one-shot config, active MainMenu wait, journal, graceful quit | Implemented; runtime pending |
+| TR-0002 | Game API adapter for 1.40.8, wait for actual menu/SongCore readiness, local map hash/characteristic/difficulty resolution and ordinary level launch | Planned |
+| TR-0003 | Confirm built-in AutoPlay, ensure local/non-submitted scores, results screen and next map, repeat and final wait | Planned |
+| TR-0004 | PowerShell process supervisor, timeout/crash detection, artifact collection, SHA256 and environment inventory | Planned |
+| TR-0005 | Repeatable baseline/mode comparisons, extended tests, compatibility adapters | Planned |
+
+Constraints: no gameplay per-frame allocations from the runner where practical; prefer native events to polling and avoid Harmony where possible; keep the runner identical between baseline and measured tests. BSProfiler must exclude BSTestRunner from callback instrumentation in Full (future BSProfiler change). A scene-load signal does not prove UI/map-library readiness. Use explicit deadlines and fail rather than choosing an unintended level. Do not send automated results to online leaderboards. Do not modify score submission until a reliable local-only test path is verified. Preserve real gameplay path and record actual settings and map identity.

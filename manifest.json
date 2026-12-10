@@ -1,0 +1,11 @@
+{
+  "id": "BSTestRunner",
+  "name": "BSTestRunner",
+  "author": "Knoot",
+  "version": "0.1.0",
+  "description": "Opt-in, repeatable local test scenarios for Beat Saber.",
+  "gameVersion": "1.40.8",
+  "dependsOn": {
+    "BSIPA": "^4.3.0"
+  }
+}
