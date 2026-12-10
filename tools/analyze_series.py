@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import math
+import re
 import statistics
 import sys
 import zipfile
@@ -30,9 +31,15 @@ class Artifacts:
             self.series = path
             require((path / 'series.json').is_file(), 'Specify the series directory or its ZIP')
 
+    def raw(self, path):
+        return self.archive.read(str(path)) if self.archive else path.read_bytes()
+
     def text(self, path):
-        return (self.archive.read(str(path)).decode('utf-8-sig') if self.archive
-                else path.read_text(encoding='utf-8-sig'))
+        return self.raw(path).decode('utf-8-sig')
+
+    def console_text(self, path):
+        data = self.raw(path)
+        return data.decode('utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig')
 
     def json(self, path):
         return json.loads(self.text(path))
@@ -81,6 +88,12 @@ def analyze_run(source, step, trim, approximate=False):
             and s['exitCode'] == 0 and not s['artifactsMayBePartial'] and not s['cleanupErrors']
             and s['presentMonExitCode'] == 0 and not s['presentMonKilled']
             and anchor['targetPid'] == pid, f'{run_id}: unverified capture')
+    # Legacy supervisor versions could accept incomplete traces with exit code 0.
+    for name in ('presentmon.stdout.txt', 'presentmon.stderr.txt'):
+        diagnostic = source.console_text(root / name)
+        loss = re.search(r'\b[1-9][0-9]*\s+(?:overflowed present events detected|ETW (?:events|buffers) were lost)\b',
+                         diagnostic, re.IGNORECASE)
+        require(loss is None, f'{run_id}: PresentMon data loss ({name}): {loss.group(0) if loss else ""}')
     require(source.text(root / 'runner/status.txt').strip() == 'completed', 'Runner not completed')
     events = [json.loads(line) for line in source.text(root / 'runner/events.jsonl').splitlines() if line.strip()]
     freq = int(anchor['qpcFrequency'])

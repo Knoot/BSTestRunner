@@ -224,7 +224,7 @@ try {
     if ($presentMonPath) {
         $presentCsv = Join-Path $out 'presentmon.csv'
         # PID filter avoids collecting frames from unrelated applications.
-        $pmArgs = "--process_id $($process.Id) --output_file `"$presentCsv`" --session_name $presentMonSession --qpc_time --no_console_stats --terminate_on_proc_exit --timed $TimeoutSeconds --terminate_after_timed"
+        $pmArgs = "--process_id $($process.Id) --output_file `"$presentCsv`" --session_name $presentMonSession --qpc_time --no_console_stats --set_circular_buffer_size 65536 --terminate_on_proc_exit --timed $TimeoutSeconds --terminate_after_timed"
         $qpcBefore = [Diagnostics.Stopwatch]::GetTimestamp()
         $anchorUtc = [DateTime]::UtcNow.ToString('o')
         $qpcAfter = [Diagnostics.Stopwatch]::GetTimestamp()
@@ -340,6 +340,15 @@ try {
                 if ($column -notin $columns) { throw "Unsupported PresentMon CSV: missing $column." }
             }
             if (@($rows | Where-Object { $_.ProcessID -ne [string]$process.Id }).Count) { throw 'PresentMon captured a different PID.' }
+            # A clean exit and a consistent CSV do not rule out dropped Present/ETW events.
+            foreach ($logName in @('presentmon.stdout.txt','presentmon.stderr.txt')) {
+                $logPath = Join-Path $out $logName
+                if (!(Test-Path -LiteralPath $logPath -PathType Leaf)) { throw "Missing PresentMon diagnostic log: $logName" }
+                # ReadAllText detects the UTF-16 BOM emitted by the Windows console build.
+                $diagnostic = [IO.File]::ReadAllText($logPath)
+                $loss = [regex]::Match($diagnostic, '(?im)\b[1-9][0-9]*\s+(?:overflowed present events detected|ETW (?:events|buffers) were lost)\b')
+                if ($loss.Success) { throw "PresentMon data loss ($logName): $($loss.Value)" }
+            }
             if ($result -eq 'completed' -and !$presentMonKilled -and $presentMonExitCode -eq 0 -and ($presentMonStopMethod -eq 'collector-exit' -or ($presentMonStopMethod -eq 'named-session-stop' -and $presentMonStopExitCode -eq 0)) -and $cleanupErrors.Count -eq 0) {
                 $presentMonVerified = $true
             }
