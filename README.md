@@ -42,4 +42,19 @@ dotnet run --project .\tools\ApiProbe\ApiProbe.csproj -c Release -- 'X:\BSManage
 
 Use a new report path on repeats. Share the report, even if partial. Signatures alone do not establish UI readiness or prove that a method is safe to call. The game plugin behavior is unchanged; no game launch or staging required.
 
+## TR-0002b: selection-only smoke
+
+The new `select` scenario resolves all entries by exact local custom-level hash, characteristic and difficulty after SongCore reports loaded/not loading and the root menu is active. It then waits `startupWaitSeconds`, opens Solo, selects the zero-based `selectSongIndex`, and verifies the detail and navigation BeatmapKey plus Play button readiness. It **does not press Play**, run AutoPlay or quit; `quitOnComplete` must be false. The example `examples/benchmark-selection.json` preserves the three entries and order of the 1prof-test playlist. Choose another index in the JSON to test selection of a different entry. Song names are display labels only, not lookup keys. All entries must be installed even if only one is selected.
+
+The adapter checks the five loaded assembly MVIDs against the supplied 1.40.8 report and uses only named members (no broad type scans or Harmony). SongCore is required for this scenario, not for startup. The segmented-control visual selection call `SelectCellWithNumber(Int32)` was not included in the probe report: its exact signature is checked at runtime, and a missing method fails the scenario rather than attempting alternative calls. Menu timing/selection, event semantics and UI readiness must still be confirmed in game. Current collection may be changed to All and filters reset to expose a requested map; the runner does not restore them. If a mod intercepts navigation or selection, the runner times out or fails rather than launching a wrong map. No online-score automation.
+
+```powershell
+.\build.ps1 -Install
+$root = 'X:\BSManager\BSInstances\1.40.8\UserData\BSTestRunner'
+New-Item -ItemType Directory -Path $root -Force | Out-Null
+Copy-Item .\examples\benchmark-selection.json "$root\run-once.json"
+```
+
+Launch PCMod, leave the game untouched until `selection-verified` and `completed` appear or a failure is logged. The game stays open: visually check the selected song, characteristic and difficulty, then quit manually and archive the run folder. No gameplay is required. Startup scenario behavior is unchanged.
+
 See [roadmap](ROADMAP.md) and [validation](docs/VALIDATION.md).

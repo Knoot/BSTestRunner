@@ -59,6 +59,17 @@ namespace BSTestRunner
                     throw new TimeoutException("MainMenu did not become the active scene.");
                 yield return new WaitForSecondsRealtime(0.25f);
             }
+            if (scenario.IsSelection)
+            {
+                // Flatten the iterator so GuardedRun observes exceptions from every step.
+                var selection = new Selection1408(scenario, journal).Run();
+                try
+                {
+                    while (selection.MoveNext()) yield return selection.Current;
+                }
+                finally { (selection as IDisposable)?.Dispose(); }
+                yield break;
+            }
             // MainMenu active is the deliberately limited readiness criterion of TR-0001.
             // It is not proof that SongCore or the menu UI have finished loading.
             journal.Event("main-menu-active");
