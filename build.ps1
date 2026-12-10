@@ -12,7 +12,8 @@ if ($Install -and (Get-Process -Name 'Beat Saber' -ErrorAction SilentlyContinue)
     throw 'Close Beat Saber before staging a DLL.'
 }
 $project = Join-Path $PSScriptRoot 'BSTestRunner.csproj'
-& dotnet build $project -c Release "-p:BeatSaberDir=$game"
+# Rebuild when switching game references and the embedded manifest; the output path is shared.
+& dotnet build $project -c Release -t:Rebuild "-p:BeatSaberDir=$game"
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed: $LASTEXITCODE" }
 $dll = Join-Path $PSScriptRoot 'bin\Release\net48\BSTestRunner.dll'
 if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw 'Build output missing.' }

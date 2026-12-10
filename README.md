@@ -149,3 +149,7 @@ TR-0005c correction: native timestamps use Windows QueryPerformanceCounter/Query
 ### TR-0005d: reject reported PresentMon data loss
 
 PresentMon uses `--set_circular_buffer_size 65536` (32 times the previous default of 2048). The standalone console build must support this option. Both supervisor and offline analyzer reject a nonzero reported count of overflowed Present events, lost ETW events or lost ETW buffers in the collector stdout/stderr, including historical archives. The supervisor retains raw artifacts and performs normal restoration before reporting failure; series stop on the failed run. The ordinary privilege warning is not a data-loss report. No intervals are removed or reconstructed. Larger buffers mitigate overflow, not all possible missing events; zero reported losses is not proof of complete capture. Use identical collector settings for comparisons.
+
+## TR-0006b: Beat Saber 1.44.1 startup compatibility
+
+The build embeds a manifest for 1.40.8 or 1.44.1 inferred from the instance directory (custom directories require `-p:BeatSaberVersion` on direct MSBuild invocation). `build.ps1` rebuilds before staging so the shared output is not reused across game versions. On 1.44.1 only the `startup` scenario is enabled; selection and playback remain explicitly rejected until the version-specific adapter is validated. 1.40.8 behavior is unchanged.

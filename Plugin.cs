@@ -38,8 +38,13 @@ namespace BSTestRunner
                 _journal.Start();
                 Scenario scenario = Scenario.Load(claimed);
                 string version = Application.version;
-                if (version != "1.40.8" && !version.StartsWith("1.40.8_", StringComparison.Ordinal))
+                bool is1408 = version == "1.40.8" || version.StartsWith("1.40.8_", StringComparison.Ordinal);
+                bool is1441 = version == "1.44.1" || version.StartsWith("1.44.1_", StringComparison.Ordinal);
+                if (!is1408 && !is1441)
                     throw new InvalidOperationException("Unsupported game version: " + version);
+                // Until the 1.44.1 adapter is validated, only scene-based startup is allowed.
+                if (is1441 && scenario.Name != "startup")
+                    throw new InvalidOperationException("Only startup is supported on 1.44.1; selection/playback adapter is pending validation.");
                 _owner = new GameObject("BSTestRunner");
                 UnityEngine.Object.DontDestroyOnLoad(_owner);
                 _owner.AddComponent<StartupRunner>().Begin(scenario, _journal);

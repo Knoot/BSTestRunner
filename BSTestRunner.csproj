@@ -25,11 +25,31 @@
       <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\Newtonsoft.Json.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <EmbeddedResource Include="manifest.json" LogicalName="BSTestRunner.manifest.json" WithCulture="false" />
   </ItemGroup>
   <Target Name="ValidateBeatSaberReferences" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="'$(BeatSaberDir)' == ''" Text="Specify the Beat Saber 1.40.8 directory using -p:BeatSaberDir=..." />
+    <Error Condition="'$(BeatSaberDir)' == ''" Text="Specify the Beat Saber directory using -p:BeatSaberDir=..." />
     <!-- Implicit .NET Framework references do not have a HintPath. -->
     <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')" Text="Missing game reference: %(Reference.HintPath)" />
+  </Target>
+  <!-- Only explicitly supported versions are allowed; infer from a numeric instance directory. -->
+  <Target Name="GenerateBSTestRunnerManifest" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <BeatSaberVersion Condition="'$(BeatSaberVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(BeatSaberDir)', '(?&lt;![^\\/])[0-9]+\.[0-9]+\.[0-9]+(?=[\\/]*$)').Value)</BeatSaberVersion>
+      <_RunnerManifestPath>$(IntermediateOutputPath)BSTestRunner.manifest.json</_RunnerManifestPath>
+    </PropertyGroup>
+    <Error Condition="'$(BeatSaberVersion)' != '1.40.8' And '$(BeatSaberVersion)' != '1.44.1'"
+           Text="Unsupported BeatSaberVersion. Supported versions: 1.40.8 and 1.44.1. Set -p:BeatSaberVersion for a custom instance directory." />
+    <PropertyGroup>
+      <_RunnerManifestTemplate>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/manifest.json'))</_RunnerManifestTemplate>
+      <_RunnerManifestJson>$([System.Text.RegularExpressions.Regex]::Replace('$(_RunnerManifestTemplate)', '&quot;gameVersion&quot;\s*:\s*&quot;[^&quot;]*&quot;', '&quot;gameVersion&quot;: &quot;$(BeatSaberVersion)&quot;'))</_RunnerManifestJson>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_RunnerManifestTemplate)', '&quot;gameVersion&quot;\s*:\s*&quot;[^&quot;]*&quot;'))"
+           Text="manifest.json is missing a string gameVersion field." />
+    <WriteLinesToFile File="$(_RunnerManifestPath)" Lines="$(_RunnerManifestJson)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_RunnerManifestPath)" LogicalName="BSTestRunner.manifest.json" WithCulture="false" />
+      <FileWrites Include="$(_RunnerManifestPath)" />
+    </ItemGroup>
+    <Message Text="BSTestRunner embedded manifest gameVersion: $(BeatSaberVersion)" Importance="high" />
   </Target>
 </Project>
