@@ -74,3 +74,11 @@ Run `20261210-071446-423-a23f9a11fb314525ac0d7fef423a2917`: script-provided thre
 ## TR-0004b validation
 
 First run startup with explicit Passive; expect completed runner/process/writer, a new PID-matched capture in profiler/, effective mode Passive and restored original mode bytes. Repeat with Disabled; expect no capture and explicit Disabled log evidence, restored prior mode. No songs or intentional waits. Check profiler-settings.json and launch.json, original file presence/hash before and after, and that old captures are not copied. Missing/corrupt capture, mismatched mode, unconfirmed writer records and restore conflicts must not count as successful explicit runs. Current is observational and does not require a capture. Further validation: Targeted (existing allowlist), Memory, Full, failure cleanup, absent-DLL baseline, complete settings inventory and repeatability. PowerShell execution unverified in development environment.
+
+### TR-0004b runtime evidence
+
+Passive PID 6828 and Disabled PID 45344, startup runs 20261210-071803-496 and 20261210-071842-286. Both completed, exit 0, original Targeted mode restored, no cleanup errors; identical inventory.csv bytes. Passive writer completed with 179 accepted/written/flushed, zero rejected/unconfirmed/abandoned; Disabled no capture. Not a performance comparison.
+
+## TR-0004c validation
+
+Run startup with Absent, then Passive. Expect no profiler DLL in the Absent launch inventory, no profiler capture or log evidence, completed runner, exit 0, profilerDllRestored=true, restored SHA256 equal to profiler-dll.original.json; no backup remains. Passive must capture normally with the restored DLL. Compare inventory excluding only BSProfiler.dll. Verify mode.txt remains unchanged by Absent. Existing recovery backup must cause refusal, never overwrite. Forced supervisor termination recovery and failure-path tests remain pending. PowerShell execution not tested in development environment.

@@ -3,7 +3,7 @@ param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
     [ValidateSet('startup','playlist-smoke','playlist')][string]$Scenario = 'startup',
     [string]$GameArguments = '',
-    [ValidateSet('Current','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
+    [ValidateSet('Current','Absent','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
     [ValidateRange(1,86400)][int]$TimeoutSeconds = 900,
     [ValidateRange(1,300)][int]$ExitTimeoutSeconds = 30,
@@ -50,6 +50,11 @@ $exitCode = $null
 $profilerRoot = Join-Path $game 'UserData\BSProfiler'
 $modePath = Join-Path $profilerRoot 'mode.txt'
 $profilerDll = Join-Path $game 'Plugins\BSProfiler.dll'
+# Outside Plugins; fixed recovery location, guarded on every run.
+$profilerBackup = Join-Path $game 'BSProfiler.dll.bstestrunner-backup'
+$profilerDllHash = $null
+$profilerDllMoved = $false
+$profilerDllRestored = $null
 $profilerBefore = @{}
 $profilerChanged = $false
 $modeExisted = $false
@@ -81,6 +86,7 @@ function Find-Claim {
 }
 try {
     if (Get-Process -Name 'Beat Saber' -ErrorAction SilentlyContinue) { throw 'Close all Beat Saber processes first.' }
+    if (Test-Path -LiteralPath $profilerBackup) { throw "Profiler recovery backup exists: $profilerBackup. Inspect and restore it manually before testing." }
     if (Test-Path -LiteralPath $request) { throw 'Existing run-once.json: inspect or remove it manually before starting.' }
     $pending = Join-Path $game 'IPA\Pending'
     if ((Test-Path -LiteralPath $pending) -and (Get-ChildItem -LiteralPath $pending -File -Recurse -Force | Select-Object -First 1)) {
@@ -104,20 +110,25 @@ try {
             $logBefore[$_.Name] = "$($_.Length):$($_.LastWriteTimeUtc.Ticks)"
         }
     }
-    $files = @((Get-Item -LiteralPath $exe))
-    foreach ($folder in @('Plugins','Libs','Beat Saber_Data\Managed')) {
-        $path = Join-Path $game $folder
-        if (Test-Path -LiteralPath $path) { $files += @(Get-ChildItem -LiteralPath $path -File -Recurse | Where-Object { $_.Extension -in '.dll','.manifest' }) }
-    }
-    $files | Sort-Object FullName | ForEach-Object {
-        [pscustomobject]@{ path = $_.FullName.Substring($game.TrimEnd('\').Length + 1); bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
-    } | Export-Csv -LiteralPath (Join-Path $out 'inventory.csv') -NoTypeInformation -Encoding UTF8
     $profilerPresent = Test-Path -LiteralPath $profilerDll -PathType Leaf
     if ($Mode -ne 'Current' -and !$profilerPresent) { throw 'Explicit profiler mode requires installed BSProfiler.dll.' }
     if (Test-Path -LiteralPath $profilerRoot) {
         Get-ChildItem -LiteralPath $profilerRoot -Directory | ForEach-Object { $profilerBefore[$_.Name] = $true }
     }
-    if ($Mode -ne 'Current') {
+    if ($Mode -eq 'Absent') {
+        $copies = @(Get-ChildItem -LiteralPath (Join-Path $game 'Plugins') -File -Recurse -Force -Filter 'BSProfiler.dll')
+        if ($copies.Count -ne 1 -or $copies[0].FullName -ne $profilerDll) { throw 'Absent mode requires exactly one BSProfiler.dll at the expected Plugins path.' }
+        $profilerDllHash = (Get-FileHash -LiteralPath $profilerDll -Algorithm SHA256).Hash
+        Write-JsonFile (Join-Path $out 'profiler-dll.original.json') ([ordered]@{
+            path = $profilerDll; backup = $profilerBackup; sha256 = $profilerDllHash; bytes = $copies[0].Length
+        })
+        # File.Move does not overwrite a pre-existing backup. Do not touch mode.txt.
+        [IO.File]::Move($profilerDll, $profilerBackup)
+        $profilerDllMoved = $true
+        if ((Get-FileHash -LiteralPath $profilerBackup -Algorithm SHA256).Hash -ne $profilerDllHash) { throw 'Profiler backup hash mismatch.' }
+        if (Test-Path -LiteralPath $profilerDll) { throw 'Profiler DLL still present after move.' }
+        $profilerPresent = $false
+    } elseif ($Mode -ne 'Current') {
         if (Test-Path -LiteralPath (Join-Path $profilerRoot 'memory-snapshot.request')) { throw 'Pending profiler snapshot request; inspect it before testing.' }
         if ($Mode -eq 'Targeted') {
             $allowlist = Join-Path $profilerRoot 'callback-assemblies.txt'
@@ -135,6 +146,14 @@ try {
         $profilerChanged = $true
         $modeWrittenHash = (Get-FileHash -LiteralPath $modePath -Algorithm SHA256).Hash
     }
+    $files = @((Get-Item -LiteralPath $exe))
+    foreach ($folder in @('Plugins','Libs','Beat Saber_Data\Managed')) {
+        $path = Join-Path $game $folder
+        if (Test-Path -LiteralPath $path) { $files += @(Get-ChildItem -LiteralPath $path -File -Recurse | Where-Object { $_.Extension -in '.dll','.manifest' }) }
+    }
+    $files | Sort-Object FullName | ForEach-Object {
+        [pscustomobject]@{ path = $_.FullName.Substring($game.TrimEnd('\').Length + 1); bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+    } | Export-Csv -LiteralPath (Join-Path $out 'inventory.csv') -NoTypeInformation -Encoding UTF8
     $modeFileValue = if (Test-Path -LiteralPath $modePath -PathType Leaf) { (Get-Content -LiteralPath $modePath -Raw).Trim() } else { $null }
     $profilerSettings = @(
         foreach ($name in @('mode.txt','full-callbacks.enabled','callback-assemblies.txt','targeted-memory.enabled','targeted-retention.enabled','memory-snapshot.request')) {
@@ -162,6 +181,7 @@ try {
         $armed = $true
     } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp } }
     if (Get-Process -Name 'Beat Saber' -ErrorAction SilentlyContinue) { throw 'Another Beat Saber process appeared before launch.' }
+    if ($Mode -eq 'Absent' -and @(Get-ChildItem -LiteralPath (Join-Path $game 'Plugins') -File -Recurse -Force -Filter 'BSProfiler.dll').Count -ne 0) { throw 'Profiler DLL reappeared before launch.' }
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $exe
     $info.WorkingDirectory = $game
@@ -254,15 +274,24 @@ try {
                     $writer = Get-Content -LiteralPath (Join-Path $captureOut 'writer-status.txt') -Raw
                     if ($writer -match '(?m)^status=([^\r\n]+)') { $captureWriterStatus = $Matches[1].Trim() }
                     if ($result -eq 'completed') {
-                        if ($Mode -eq 'Disabled' -or ($Mode -ne 'Current' -and $captureMode -ne $Mode)) { throw 'Capture mode does not match requested mode.' }
+                        if (($Mode -in 'Disabled','Absent') -or ($Mode -ne 'Current' -and $captureMode -ne $Mode)) { throw 'Capture mode does not match requested mode.' }
                         if ($captureWriterStatus -ne 'completed' -or $writer -notmatch '(?m)^accepted_unconfirmed=0\s*$' -or $writer -notmatch '(?m)^abandoned_queued=0\s*$') { throw 'Profiler writer did not confirm all accepted records.' }
                         if (!(Test-Path -LiteralPath (Join-Path $captureOut 'frames.csv') -PathType Leaf)) { throw 'Profiler frames.csv missing.' }
                     }
                 } elseif ($result -eq 'completed' -and $Mode -ne 'Current') {
-                    if ($Mode -ne 'Disabled') { throw 'No new profiler capture for launched PID.' }
-                    $disabledLogs = @(Get-ChildItem -LiteralPath (Join-Path $out 'Logs') -File -Filter '*.log' | Select-String -Pattern '\| BSProfiler\] BSProfiler mode: Disabled \(mode.txt\)')
-                    if (!$disabledLogs.Count) { throw 'Disabled mode not confirmed by game log.' }
-                    $captureMode = 'Disabled'
+                    if ($Mode -eq 'Absent') {
+                        if (Test-Path -LiteralPath $profilerDll) { throw 'Profiler DLL reappeared during test.' }
+                        $logFiles = @(Get-ChildItem -LiteralPath (Join-Path $out 'Logs') -File -Filter '*.log')
+                        if (!$logFiles.Count) { throw 'Absent mode requires game log evidence.' }
+                        $loaded = @($logFiles | Select-String -Pattern '\| BSProfiler\]|Adding info for BSProfiler\.dll|BSProfiler\(BSProfiler@')
+                        if ($loaded.Count) { throw 'Unexpected BSProfiler load or logging in Absent mode.' }
+                        $captureMode = 'Absent'
+                    } else {
+                        if ($Mode -ne 'Disabled') { throw 'No new profiler capture for launched PID.' }
+                        $disabledLogs = @(Get-ChildItem -LiteralPath (Join-Path $out 'Logs') -File -Filter '*.log' | Select-String -Pattern '\| BSProfiler\] BSProfiler mode: Disabled \(mode.txt\)')
+                        if (!$disabledLogs.Count) { throw 'Disabled mode not confirmed by game log.' }
+                        $captureMode = 'Disabled'
+                    }
                 }
             }
         } catch { $cleanupErrors.Add("Profiler artifact verification: $($_.Exception.Message)") }
@@ -275,6 +304,15 @@ try {
                 $profilerModeRestored = $true
             } catch { $profilerModeRestored = $false; $cleanupErrors.Add("Profiler mode restore: $($_.Exception.Message)") }
         }
+        if ($profilerDllMoved) {
+            try {
+                if (!(Test-Path -LiteralPath $profilerBackup -PathType Leaf) -or (Get-FileHash -LiteralPath $profilerBackup -Algorithm SHA256).Hash -ne $profilerDllHash) { throw 'Profiler backup missing or changed; left untouched.' }
+                if (Test-Path -LiteralPath $profilerDll) { throw 'Profiler destination exists; refusing to overwrite.' }
+                [IO.File]::Move($profilerBackup, $profilerDll)
+                if ((Get-FileHash -LiteralPath $profilerDll -Algorithm SHA256).Hash -ne $profilerDllHash) { throw 'Restored profiler DLL hash mismatch.' }
+                $profilerDllRestored = $true
+            } catch { $profilerDllRestored = $false; $cleanupErrors.Add("Profiler DLL restore: $($_.Exception.Message)") }
+        }
         if ($result -eq 'completed' -and $cleanupErrors.Count -ne 0) { $result = 'artifact-failed' }
         $exited = $started -and $process.HasExited
         try {
@@ -282,6 +320,7 @@ try {
                 status = $result; reason = $reason; pid = $(if ($started) { $process.Id } else { $null }); processExited = $exited
                 exitCode = $exitCode; elapsedSeconds = $clock.Elapsed.TotalSeconds; runnerId = $(if ($null -ne $run) { $run.Name } else { $null })
                 profilerCaptureId = $captureId; effectiveProfilerMode = $captureMode; profilerWriterStatus = $captureWriterStatus; profilerModeRestored = $profilerModeRestored
+                profilerDllOriginalSha256 = $profilerDllHash; profilerDllRestored = $profilerDllRestored
                 artifactsMayBePartial = ($result -ne 'completed'); cleanupErrors = @($cleanupErrors.ToArray())
             })
             Write-Host "Supervisor: $result; artifacts: $out"
