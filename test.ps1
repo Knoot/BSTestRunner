@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
-    [ValidateSet('startup','play-smoke-fast','playlist-smoke','playlist')][string]$Scenario = 'startup',
+    [ValidateSet('startup','select-smoke','play-smoke-fast','playlist-smoke','playlist')][string]$Scenario = 'startup',
     [string]$GameArguments = '',
     [ValidateSet('Current','Absent','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
@@ -20,7 +20,8 @@ $plugin = Join-Path $game 'Plugins\BSTestRunner.dll'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $plugin -PathType Leaf)) {
     throw 'Game executable or installed BSTestRunner.dll missing. Complete installation before testing.'
 }
-if ($Scenario -ne 'startup' -and !$OfflineTestProfile) {
+$playback = $Scenario -in @('play-smoke-fast','playlist-smoke','playlist')
+if ($playback -and !$OfflineTestProfile) {
     throw 'Playback requires an isolated offline test profile. -OfflineTestProfile acknowledges this; it does not block networking.'
 }
 if ($GameArguments -match '(?i)(^|\s|"|\x27)--auto_play($|\s|"|\x27)') {
@@ -33,7 +34,7 @@ $steamEnvironment = [ordered]@{
     SteamGameId = '620980'
 }
 $arguments = $GameArguments.Trim()
-if ($Scenario -ne 'startup') { $arguments = ($arguments + ' --auto_play').Trim() }
+if ($playback) { $arguments = ($arguments + ' --auto_play').Trim() }
 $root = Join-Path $game 'UserData\BSTestRunner'
 $runs = Join-Path $root 'runs'
 $request = Join-Path $root 'run-once.json'

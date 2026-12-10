@@ -26,11 +26,18 @@ namespace BSTestRunner
         public Selection1408(Scenario scenario, RunJournal journal)
         {
             _scenario = scenario; _journal = journal;
-            var main = ExactAssembly("Main", "3ace1df4-b4db-4a17-8cbb-e245b3cb2bd5");
-            var data = ExactAssembly("DataModels", "cc87092e-551a-4a63-8da0-701ba7a2d080");
-            var beatmap = ExactAssembly("BeatmapCore", "26e5c282-93e2-4b32-ad9a-7bfb525ed789");
-            var view = ExactAssembly("BeatSaber.ViewSystem", "370ed1c5-18ed-4bb2-9885-8a9f2d8e0943");
-            var songCore = ExactAssembly("SongCore", "66371e0c-a174-4410-bec7-a6034e74772f");
+            string version = Application.version;
+            bool is1441 = version == "1.44.1" || version.StartsWith("1.44.1_", StringComparison.Ordinal);
+            bool is1408 = version == "1.40.8" || version.StartsWith("1.40.8_", StringComparison.Ordinal);
+            if (!is1408 && !is1441) throw new InvalidOperationException("Unsupported selection version: " + version);
+            if (is1441 && scenario.IsPlayback) throw new InvalidOperationException("Playback is not yet supported on 1.44.1.");
+            // The probed menu signatures match; retain a separate exact binary identity set per version.
+            var main = ExactAssembly("Main", is1441 ? "e87bc217-74e4-4b9c-ac2f-7be831f50823" : "3ace1df4-b4db-4a17-8cbb-e245b3cb2bd5");
+            var data = ExactAssembly("DataModels", is1441 ? "d60bab9d-5ff1-4804-9425-fc466aaa2c8b" : "cc87092e-551a-4a63-8da0-701ba7a2d080");
+            var beatmap = ExactAssembly("BeatmapCore", is1441 ? "4a31df13-d739-4107-8df0-0da85d3277eb" : "26e5c282-93e2-4b32-ad9a-7bfb525ed789");
+            var view = ExactAssembly("BeatSaber.ViewSystem", is1441 ? "dfb05af8-bad6-4162-95a7-e1148ac288d7" : "370ed1c5-18ed-4bb2-9885-8a9f2d8e0943");
+            var songCore = ExactAssembly("SongCore", is1441 ? "0f52c16b-1f76-4cce-b2bf-8ecd98103b91" : "66371e0c-a174-4410-bec7-a6034e74772f");
+            _journal.Event("selection-api-verified", "game=" + version + "; five assembly MVIDs matched");
             _mainFlow = TypeOf(main, "MainFlowCoordinator"); _mainMenu = TypeOf(main, "MainMenuViewController");
             _solo = TypeOf(main, "SoloFreePlayFlowCoordinator"); _selectionFlow = TypeOf(main, "LevelSelectionFlowCoordinator");
             _nav = TypeOf(main, "LevelSelectionNavigationController"); _filter = TypeOf(main, "LevelFilteringNavigationController");
@@ -188,7 +195,11 @@ namespace BSTestRunner
             contentGuard.Check();
             _journal.Event("selection-verified", "index=" + index + "; " + Describe(song));
             if (_scenario.IsPlayback) _verifiedSolo = solo;
-            else _journal.Finish("completed", "Selection only; Play was not pressed.");
+            else
+            {
+                _journal.Finish("completed", "Selection only; Play was not pressed.");
+                if (_scenario.QuitOnComplete) Application.Quit();
+            }
         }
 
         private object Resolve(SongSpec song)
@@ -305,7 +316,7 @@ namespace BSTestRunner
                 found = a;
             }
             if (found == null || found.ManifestModule.ModuleVersionId != Guid.Parse(mvid))
-                throw new InvalidOperationException("Unverified or unloaded assembly: " + name + ". Use the probed 1.40.8 binaries.");
+                throw new InvalidOperationException("Unverified or unloaded assembly: " + name + ". Use the exact probed binaries for this game version.");
             return found;
         }
         private static Type TypeOf(Assembly a, string name) => a.GetType(name, true)!;

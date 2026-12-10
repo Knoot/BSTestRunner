@@ -29,3 +29,5 @@ Constraints: no gameplay per-frame allocations from the runner where practical; 
 - TR-0005c correction: use absolute Windows QPC and reject previous unverified native clock origin. Bound detail selection and latch Error; optional explicit startup settling override. Runtime verification pending.
 
 - TR-0005d: increase PresentMon circular buffer; reject reported Present/ETW losses in supervisor and offline analyzer. Windows validation pending.
+
+- TR-0006b: version-specific builds and 1.44.1 startup passed. TR-0006c: shared selection-only menu path with separate exact MVID guards and supervised selection smoke; runtime validation pending. Playback remains 1.40.8-only.

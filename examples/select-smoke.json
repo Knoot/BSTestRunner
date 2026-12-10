@@ -1,0 +1,15 @@
+{
+  "scenario": "select",
+  "startupWaitSeconds": 5,
+  "menuTimeoutSeconds": 180,
+  "quitOnComplete": true,
+  "songs": [
+    {
+      "hash": "2C99555987BF408172D4A2D639DC34CCCDAD18EF",
+      "songName": " Twinkle Twinkle",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    }
+  ],
+  "selectSongIndex": 0
+}

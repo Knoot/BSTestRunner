@@ -69,8 +69,6 @@ namespace BSTestRunner
                 }
                 if (scenario.IsPlaylist && scenario.SelectSongIndex != 0)
                     throw new InvalidDataException("playlist requires selectSongIndex=0; every entry runs in order.");
-                if (!scenario.IsPlayback && scenario.QuitOnComplete)
-                    throw new InvalidDataException("select must leave the game open for inspection (quitOnComplete=false).");
             }
             else if (scenario.Songs != null || scenario.SelectSongIndex != 0)
                 throw new InvalidDataException("startup does not accept song selection options.");
