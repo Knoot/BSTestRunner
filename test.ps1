@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
-    [ValidateSet('startup','select-smoke','play-smoke-fast','playlist-smoke','playlist')][string]$Scenario = 'startup',
+    [ValidateSet('startup','select-smoke','play-smoke-fast','playlist-smoke','playlist','playlist-diverse-2h')][string]$Scenario = 'startup',
     [string]$GameArguments = '',
     [ValidateSet('Current','Absent','Disabled','Passive','Memory','Targeted','Full')][string]$Mode = 'Current',
     [ValidateRange(1,3600)][int]$ClaimTimeoutSeconds = 120,
@@ -21,7 +21,7 @@ $plugin = Join-Path $game 'Plugins\BSTestRunner.dll'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $plugin -PathType Leaf)) {
     throw 'Game executable or installed BSTestRunner.dll missing. Complete installation before testing.'
 }
-$playback = $Scenario -in @('play-smoke-fast','playlist-smoke','playlist')
+$playback = $Scenario -in @('play-smoke-fast','playlist-smoke','playlist','playlist-diverse-2h')
 if ($EnduranceSeconds -ne 0) {
     if ($Scenario -ne 'playlist' -or $EnduranceSeconds -lt 60 -or !$StopOnFailure) {
         throw 'Endurance requires -Scenario playlist, 60–43200 seconds, and -StopOnFailure.'

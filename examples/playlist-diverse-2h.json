@@ -1,0 +1,306 @@
+{
+  "scenario": "playlist",
+  "startupWaitSeconds": 30,
+  "menuTimeoutSeconds": 180,
+  "quitOnComplete": true,
+  "selectSongIndex": 0,
+  "songs": [
+    {
+      "hash": "4F184853107FE7069DC712FE55EEA7FD81C7B036",
+      "songName": "With Rob as My Witness",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "8A96174287251A204891D89E3AE876995A015C31",
+      "songName": "Helldivers 2 Theme",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "2C99555987BF408172D4A2D639DC34CCCDAD18EF",
+      "songName": " Twinkle Twinkle",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    },
+    {
+      "hash": "289DC5B91A193C452AC48AE02D9402E04A6A82EB",
+      "songName": "\u305d\u306e\u307e\u307e\u306e\u541b\u3067\u3044\u3066 -Cute POP Mix-",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "F3ABF5911FD77DA3FD66B2794156FD53C4BF591B",
+      "songName": "NOT DEAD ",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    },
+    {
+      "hash": "EC880D49AB05E5B8BE1CE7DFA822A0AFE2B16FBE",
+      "songName": "GIMME GIMME",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "ED284476836F63A1CC41D2F09370428F2F342DCF",
+      "songName": "Renai Circulation",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "10FFEBB83FD6BABAADAF15EFEF2BC17D12596935",
+      "songName": "\u30d1\u30fb\u30c9\u30fb\u30c9\u30a5 -Pas De Deux-",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "7B563E9025DE0B1656DC983F7A7577991E921DD3",
+      "songName": "Cloud Nine",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "006473F5F8E66058238F9ABF1D1EEA3333D6EB59",
+      "songName": "Blue Bird",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "DCC1CAE9AD92C25DED1E2942B505670E1DD91718",
+      "songName": "Twenty One Pilots - Lavish",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "9C01DF5777D7343534F818FA2B96A55E5CCE4C45",
+      "songName": "Title Theme",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "82B867AC3A6FC8BAD96A3DAC1259F025907D35DE",
+      "songName": "[Beat The Heat 2026] LOVELI LORI & ovg! - Love For",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "91CA4E738843AD4F8336A3445B8DA150F6C4390E",
+      "songName": "\u8868\u88cf\u4e00\u4f53",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "B78737A18E2586BBEF8AE3D0FDD30B8B676AEB9F",
+      "songName": "The Fall",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "DD08C02F5AEF04C2CA69B9734259EA857D612FB9",
+      "songName": "Echoes of Golden Wings",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    },
+    {
+      "hash": "FFE0788D5993BF1EB5E6916A018A8AAE7B1A33F9",
+      "songName": "Meteor Blade",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "64AFABB88800CBDBE15B3FFFEDFB0E405103A992",
+      "songName": "Encryption",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "5CCBCB3CDBF305C96A144CAC17F49556F1727DBB",
+      "songName": "\u30d4\u30e5\u30a2\u30b9\u30c8\u30fc\u30f3",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "36277BE7E83753F86FD3E705B45DC48A5DEB1903",
+      "songName": "Snow In Sweden",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "B05A16F26B548EA334A69DA7815072EB4C3A1C95",
+      "songName": "Bruises",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "FB3E21414A71EE1496415E904B48F01F4DC85870",
+      "songName": "Tiger Inside",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "918110A59E398D0F2C9B3D3BF863CC6B7896BB24",
+      "songName": "Unicorn",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "4F184853107FE7069DC712FE55EEA7FD81C7B036",
+      "songName": "With Rob as My Witness",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "8A96174287251A204891D89E3AE876995A015C31",
+      "songName": "Helldivers 2 Theme",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "2C99555987BF408172D4A2D639DC34CCCDAD18EF",
+      "songName": " Twinkle Twinkle",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    },
+    {
+      "hash": "0AB0084B5F2556EC4BB867635706ED26A3F719B7",
+      "songName": "Firework",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "B4E160685A5654282ECD25FAA92527756B6D993B",
+      "songName": "Glamorous",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "152C0DA80130E6F061F8602FEA9F54CEC5D91681",
+      "songName": "Let's Get Started",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "58049AC843BE72FC8897E0EBAB3AC6F5EB822689",
+      "songName": "UNDEAD",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "4E5D562A3584C1F8D3EE729C8F46D858D3624ED5",
+      "songName": "STRUCT",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "6497EC9EE5B8C3F79AEF22793807E4AD50E8900E",
+      "songName": "HIKARI",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "943383754E73B930C6503F076390FF4F8FC631CF",
+      "songName": "Howling",
+      "characteristic": "Standard",
+      "difficulty": "Normal"
+    },
+    {
+      "hash": "0AA5D3330E0A9124D6DCCE12B2CBE7E9A0223F5D",
+      "songName": "Diggy Diggy Hole",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "2E736CFB2B583581D7B1107DE77B1024DA271116",
+      "songName": "Tomorrow Is Closed",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "67F104DCACD3603E018047535C735EC3DE599870",
+      "songName": "Death of Me",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "11737F0A11BE2D57DCE78A26D32144A13594C95C",
+      "songName": "When I Held Ya",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "E90B06B67E57F4E53258A2DF9E48CDBA7AF016D0",
+      "songName": "Aserej\u00e9",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "ED2005A41D39A9F4473A1BC954581DEEC4D8259A",
+      "songName": "Otona!",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "EA48C20EC269CCB98D60AA4FB91887A742190F72",
+      "songName": "\u30b7\u3068",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "C89FCF9D26403F206801220D63009687192BE7E0",
+      "songName": "RACER",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "C854C54016A3D1E2C49B3E00B5F1272A6EADC061",
+      "songName": "SUN KISS",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "746E2A643075A0A32250B942747015B6031CAE39",
+      "songName": "Revenir",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "D2C12D166CB2DD6F103E2870E8F9D0E09C13D46A",
+      "songName": "Ever Since",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "B66D76FBFF9993521827DA14BFBFB971E1EA7D54",
+      "songName": "Pop Off Pop Off",
+      "characteristic": "Standard",
+      "difficulty": "Expert"
+    },
+    {
+      "hash": "1DB37E58609AD297650581C7D8B456FCF82DA119",
+      "songName": "All We Got",
+      "characteristic": "Standard",
+      "difficulty": "ExpertPlus"
+    },
+    {
+      "hash": "4F184853107FE7069DC712FE55EEA7FD81C7B036",
+      "songName": "With Rob as My Witness",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "8A96174287251A204891D89E3AE876995A015C31",
+      "songName": "Helldivers 2 Theme",
+      "characteristic": "Standard",
+      "difficulty": "Hard"
+    },
+    {
+      "hash": "2C99555987BF408172D4A2D639DC34CCCDAD18EF",
+      "songName": " Twinkle Twinkle",
+      "characteristic": "Standard",
+      "difficulty": "Easy"
+    }
+  ],
+  "playTimeoutSeconds": 600,
+  "shutdownWaitSeconds": 30,
+  "betweenSongsWaitSeconds": 0
+}

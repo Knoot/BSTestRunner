@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$BeatSaberDir = 'X:\BSManager\BSInstances\1.40.8',
-    [ValidateSet('play-smoke-fast','playlist-smoke','playlist')][string]$Scenario = 'play-smoke-fast',
+    [ValidateSet('play-smoke-fast','playlist-smoke','playlist','playlist-diverse-2h')][string]$Scenario = 'play-smoke-fast',
     [ValidateSet('Absent','Disabled','Passive','Memory','Targeted','Full')][string[]]$Modes = @('Absent','Passive'),
     [ValidateRange(1,30)][int]$Repeats = 1,
     [ValidateRange(0,600)][int]$CooldownSeconds = 0,
